@@ -24,6 +24,7 @@ export default function AdminPage() {
 
   const [newTeamName, setNewTeamName] = React.useState("");
   const [newTeamTrack, setNewTeamTrack] = React.useState<TrackId>("unity_3d");
+  const [bulkText, setBulkText] = React.useState("");
   const [judgeScore, setJudgeScore] = React.useState<number>(85);
   const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
 
@@ -58,6 +59,38 @@ export default function AdminPage() {
     await store.addTeam(newTeamName, newTeamTrack);
     setNewTeamName("");
     flashStatus("เพิ่มทีมเรียบร้อยแล้ว");
+  };
+
+  const parseTrackToken = (raw?: string): TrackId => {
+    const t = (raw ?? "").trim().toLowerCase().replace(/\s+/g, "");
+    if (t.includes("3d") || t === "u3d") return "unity_3d";
+    if (t.includes("2d") || t === "u2d") return "unity_2d";
+    if (t.includes("web")) return "webapp";
+    if (t.includes("roblox") || t === "rblx") return "roblox";
+    return newTeamTrack;
+  };
+
+  const handleBulkImport = async () => {
+    const lines = bulkText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+
+    const entries = lines
+      .map((line) => {
+        const [namePart, trackPart] = line.split(/[,\t|]/);
+        return {
+          name: (namePart ?? "").trim(),
+          trackId: parseTrackToken(trackPart),
+        };
+      })
+      .filter((e) => e.name.length > 0);
+
+    if (entries.length === 0) return;
+    await store.bulkAddTeams(entries);
+    setBulkText("");
+    flashStatus(`นำเข้า ${entries.length} ทีมเรียบร้อยแล้ว`);
   };
 
   const handleDownloadCsv = () => {
@@ -296,6 +329,29 @@ export default function AdminPage() {
                   </Button>
                 </div>
               </form>
+
+              <div className="flex flex-col gap-1.5 border-t border-border pt-3">
+                <label htmlFor="bulk-teams" className="text-xs font-medium text-muted-foreground">
+                  วางรายชื่อหลายทีมทีเดียว (บรรทัดละทีม: ชื่อทีม, สาย)
+                </label>
+                <textarea
+                  id="bulk-teams"
+                  rows={3}
+                  placeholder={"Team Alpha, Unity 3D\nTeam Beta, WebApp\nTeam Gamma, Roblox"}
+                  value={bulkText}
+                  onChange={(e) => setBulkText(e.target.value)}
+                  className="w-full rounded-lg border-2 border-[#0b0d14] bg-background p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!bulkText.trim()}
+                  onClick={handleBulkImport}
+                >
+                  นำเข้าทั้งหมด
+                </Button>
+              </div>
 
               <Button
                 variant="outline"
