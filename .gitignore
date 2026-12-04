@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+.next/
+out/
+build/
+next-env.d.ts
+
+# Env files
+.env
+.env*.local
+
+# TypeScript / Tests
+*.tsbuildinfo
+coverage/
+
+# Vercel
+.vercel
+
+# OS
+.DS_Store
+Thumbs.db
