@@ -90,6 +90,15 @@ body {
 }
 
 .street-curb {
+  position: relative;
+  overflow: hidden;
+}
+
+.street-curb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  right: -40px;
   background-image: repeating-linear-gradient(
     -45deg,
     #f2b705 0px,
@@ -97,6 +106,16 @@ body {
     #111217 10px,
     #111217 20px
   );
+  animation: curb-scroll 1.6s linear infinite;
+}
+
+@keyframes curb-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-28.284px);
+  }
 }
 
 .zzz-chamfer {
@@ -368,6 +387,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .street-curb::before,
   .animate-road-scroll,
   .animate-marquee-scroll,
   .animate-avatar-breathe,

@@ -8,7 +8,7 @@ import { CrowdState, Player, TRACK_MAP } from "@/types/game";
 
 const CROWD_LIMIT_KEY = "hamsterhub_crowd_limit";
 const CROWD_LIMIT_OPTIONS = [15, 30, 60, 999] as const;
-const JUMP_SHOUTS = ["GO!", "HYPE!", "WOO!", "สู้ๆ!"];
+const JUMP_SHOUTS = ["GO!", "HYPE!", "WOO!", "สู้ๆ!", "JACKPOT!", "สายเราโหด!"];
 
 export function CrowdPromenade({
   crowdMap,
@@ -235,7 +235,7 @@ export function CrowdPromenade({
   }, [allEntries, currentPlayer, localPos, visibleLimit]);
 
   return (
-    <div className="border-x-2 border-[#2e3140] overflow-hidden">
+    <div className="relative z-20 border-x-2 border-[#2e3140] overflow-visible">
       {/* Dark Urban Concrete Spectator Plaza */}
       <div
         ref={arenaRef}
@@ -251,7 +251,7 @@ export function CrowdPromenade({
         }
         onPointerLeave={() => setCursorPos(null)}
         className={cn(
-          "relative urban-plaza select-none overflow-hidden",
+          "relative urban-plaza select-none overflow-visible",
           isStage ? "h-44 sm:h-52" : "h-40 sm:h-44 sm:cursor-none"
         )}
       >
@@ -334,11 +334,17 @@ export function CrowdPromenade({
                 top: `${person.y}%`,
               }}
             >
-              {/* Comic Jump Shout Bubble */}
+              {/* Comic Jump Shout Bubble (Top Overlay) */}
               {isMe && shoutText && (
-                <span className="animate-pop-float mb-0.5 rounded bg-primary text-primary-foreground border border-[#050608] px-1.5 py-0.5 text-[10px] font-black shadow-[2px_2px_0px_#050608]">
-                  {shoutText}
-                </span>
+                <div className="animate-pop-float relative z-50 mb-1 flex flex-col items-center">
+                  <span className="rounded-md bg-primary text-primary-foreground border-2 border-[#0a0b0f] px-2 py-0.5 text-[11px] font-black italic shadow-[2px_2px_0px_#0a0b0f] whitespace-nowrap">
+                    {shoutText}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rotate-45 bg-primary border-r-2 border-b-2 border-[#0a0b0f] -mt-1"
+                  />
+                </div>
               )}
 
               {/* Floating Nameplate */}

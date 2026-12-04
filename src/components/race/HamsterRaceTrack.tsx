@@ -57,7 +57,7 @@ export function HamsterRaceTrack({
   return (
     <div
       className={cn(
-        "rounded-t-xl border-2 border-b-0 bg-card overflow-hidden transition-colors duration-200",
+        "relative z-10 rounded-t-xl border-2 border-b-0 bg-card overflow-hidden transition-colors duration-200",
         overdrive ? "animate-overdrive-pulse border-primary" : "border-[#2e3140]"
       )}
     >
