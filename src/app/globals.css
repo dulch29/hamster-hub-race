@@ -193,12 +193,12 @@ body {
 
 @keyframes overdrive-pulse {
   0%, 100% {
-    border-color: #f2b705;
-    box-shadow: 0 0 0 0 rgba(242, 183, 5, 0.35);
+    opacity: 0.35;
+    transform: scale(1);
   }
   50% {
-    border-color: #f7c93b;
-    box-shadow: 0 0 18px 0 rgba(242, 183, 5, 0.45);
+    opacity: 0.95;
+    transform: scale(1.004);
   }
 }
 
@@ -342,7 +342,19 @@ body {
 }
 
 .animate-overdrive-pulse {
+  position: relative;
+}
+
+.animate-overdrive-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 40;
+  box-shadow: inset 0 0 18px 2px rgba(242, 183, 5, 0.55);
   animation: overdrive-pulse 1.2s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .animate-hamster-stride {
@@ -386,12 +398,249 @@ body {
   animation: coin-delta 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* ZZZ Micro-Interactions & Game Feel Motion (GPU-only transform/opacity) */
+@keyframes zzz-glint {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-24deg);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(240%) skewX(-24deg);
+  }
+}
+
+@keyframes zzz-zap {
+  0% {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  30% {
+    opacity: 0.9;
+    transform: scale(1.01);
+  }
+  60% {
+    opacity: 0.25;
+    transform: scale(0.995);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes zzz-disc-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes zzz-curtain {
+  0% {
+    opacity: 1;
+    transform: translateX(-115%) skewX(-10deg);
+  }
+  36% {
+    opacity: 1;
+    transform: translateX(0%) skewX(-10deg);
+  }
+  58% {
+    opacity: 1;
+    transform: translateX(0%) skewX(-10deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(115%) skewX(-10deg);
+  }
+}
+
+@keyframes zzz-emblem {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) rotate(-18deg);
+  }
+  32% {
+    opacity: 1;
+    transform: scale(1.04) rotate(0deg);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12) rotate(12deg);
+  }
+}
+
+@keyframes warp-beam {
+  0% {
+    opacity: 0;
+    transform: scaleY(0) scaleX(1.4);
+  }
+  20% {
+    opacity: 0.95;
+    transform: scaleY(1) scaleX(1);
+  }
+  70% {
+    opacity: 0.75;
+    transform: scaleY(1) scaleX(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(0.15) scaleX(0.1);
+  }
+}
+
+@keyframes warp-shockwave {
+  0% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  25% {
+    opacity: 0.95;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes warp-land {
+  0% {
+    opacity: 0;
+    transform: translateY(-38px) scaleX(0.35) scaleY(1.85);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(-6px) scaleX(0.35) scaleY(1.85);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(2px) scaleX(1.2) scaleY(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes warp-callout {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.75);
+  }
+  22% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.08);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.95);
+  }
+}
+
+@keyframes skew-kick {
+  0% {
+    transform: skewX(0deg) scale(1);
+  }
+  35% {
+    transform: skewX(-9deg) scale(1.04);
+  }
+  75% {
+    transform: skewX(3deg) scale(0.99);
+  }
+  100% {
+    transform: skewX(0deg) scale(1);
+  }
+}
+
+.animate-zzz-glint {
+  animation: zzz-glint 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.zzz-glint-layer {
+  opacity: 0;
+  transform: translateX(-140%) skewX(-24deg);
+  will-change: transform, opacity;
+}
+
+.group:hover:not(:disabled) .zzz-glint-layer {
+  animation: zzz-glint 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-zzz-zap {
+  animation: zzz-zap 140ms steps(2, end) forwards;
+}
+
+.zzz-zap-layer {
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.group:hover:not(:disabled) .zzz-zap-layer {
+  animation: zzz-zap 140ms steps(2, end) forwards;
+}
+
+.animate-zzz-disc-spin {
+  animation: zzz-disc-spin 0.75s linear infinite;
+  will-change: transform;
+}
+
+.animate-zzz-curtain {
+  animation: zzz-curtain 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-zzz-emblem {
+  animation: zzz-emblem 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-warp-beam {
+  transform-origin: bottom center;
+  animation: warp-beam 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-warp-shockwave {
+  animation: warp-shockwave 560ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  will-change: transform, opacity;
+}
+
+.animate-warp-land {
+  transform-origin: bottom center;
+  animation: warp-land 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-warp-callout {
+  animation: warp-callout 900ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+  will-change: transform, opacity;
+}
+
+.animate-skew-kick {
+  animation: skew-kick 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .street-curb::before,
   .animate-road-scroll,
   .animate-marquee-scroll,
   .animate-avatar-breathe,
   .animate-overdrive-pulse,
+  .animate-overdrive-pulse::after,
   .animate-hamster-stride,
   .animate-waypoint-ping,
   .animate-cheer-float,
@@ -401,7 +650,36 @@ body {
   .animate-crowd-jump,
   .animate-cooldown-wipe,
   .animate-combo-slam,
-  .animate-coin-delta {
+  .animate-coin-delta,
+  .animate-zzz-glint,
+  .zzz-glint-layer,
+  .animate-zzz-zap,
+  .zzz-zap-layer,
+  .animate-zzz-disc-spin,
+  .animate-zzz-curtain,
+  .animate-zzz-emblem,
+  .animate-warp-beam,
+  .animate-warp-shockwave,
+  .animate-warp-land,
+  .animate-warp-callout,
+  .animate-skew-kick {
     animation: none;
+  }
+
+  .animate-overdrive-pulse::after {
+    opacity: 0.65;
+    transform: none;
+  }
+
+  .zzz-glint-layer,
+  .zzz-zap-layer {
+    display: none;
+  }
+
+  .zzz-btn,
+  .zzz-btn:hover,
+  .zzz-btn:active {
+    transform: none !important;
+    transition-duration: 0.01ms !important;
   }
 }
