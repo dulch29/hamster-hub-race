@@ -8,7 +8,7 @@ import { playJackpotChime, playTickSound } from "@/lib/sound";
 import { Bet, Player, Round, Team, TRACK_MAP } from "@/types/game";
 import { HamsterSprite } from "./HamsterSprite";
 
-export function TensionRevealOverlay({
+export const TensionRevealOverlay = React.memo(function TensionRevealOverlay({
   rounds,
   teams,
   bets,
@@ -42,6 +42,10 @@ export function TensionRevealOverlay({
   const isAllSettled =
     revealableRounds.length > 0 &&
     revealableRounds.every((r) => r.status === "settled");
+  const settledIds = React.useMemo(
+    () => revealableRounds.map((r) => r.id).join(","),
+    [revealableRounds]
+  );
   const batchKey = revealableRounds.map((r) => `${r.id}:${r.status}`).join("|");
 
   React.useEffect(() => {
@@ -62,16 +66,14 @@ export function TensionRevealOverlay({
   }, [isAnyRevealing, isAllSettled, soundEnabled]);
 
   React.useEffect(() => {
-    if (!isAllSettled) return;
-    const settledIds = revealableRounds.map((r) => r.id).join(",");
+    if (!isAllSettled || !settledIds) return;
     const timer = setTimeout(() => {
       setDismissedKey(settledIds);
     }, 7000);
     return () => clearTimeout(timer);
-  }, [isAllSettled, revealableRounds]);
+  }, [isAllSettled, settledIds]);
 
   if (revealableRounds.length === 0) return null;
-  const settledIds = revealableRounds.map((r) => r.id).join(",");
   if (isAllSettled && dismissedKey === settledIds) return null;
 
   const roundIds = new Set(revealableRounds.map((r) => r.id));
@@ -198,4 +200,4 @@ export function TensionRevealOverlay({
       </div>
     </div>
   );
-}
+});

@@ -78,6 +78,7 @@ export class SupabaseGameStore implements GameStore {
   private countdownListeners = new Set<CountdownListener>();
   private channel: RealtimeChannel | null = null;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private settleTimers = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(url: string, anonKey: string) {
     this.client = createClient(url, anonKey);
@@ -148,8 +149,14 @@ export class SupabaseGameStore implements GameStore {
   private scheduleRefresh(): void {
     if (this.debounceTimer) clearTimeout(this.debounceTimer);
     this.debounceTimer = setTimeout(async () => {
-      const snap = await this.getSnapshot();
-      for (const l of this.listeners) l(snap);
+      this.debounceTimer = null;
+      if (this.listeners.size === 0) return;
+      try {
+        const snap = await this.getSnapshot();
+        for (const l of this.listeners) l(snap);
+      } catch {
+        // Ignore transient snapshot fetch errors on scheduled refresh
+      }
     }, 700);
   }
 
@@ -164,7 +171,13 @@ export class SupabaseGameStore implements GameStore {
     if (onCrowd) this.crowdListeners.add(onCrowd);
     if (onCountdown) this.countdownListeners.add(onCountdown);
 
-    this.getSnapshot().then(listener);
+    this.getSnapshot()
+      .then((snap) => {
+        if (this.listeners.has(listener)) {
+          listener(snap);
+        }
+      })
+      .catch(() => {});
 
     if (!this.channel) {
       this.channel = this.client
@@ -209,9 +222,15 @@ export class SupabaseGameStore implements GameStore {
       if (onCheer) this.cheerListeners.delete(onCheer);
       if (onCrowd) this.crowdListeners.delete(onCrowd);
       if (onCountdown) this.countdownListeners.delete(onCountdown);
-      if (this.listeners.size === 0 && this.channel) {
-        this.client.removeChannel(this.channel);
-        this.channel = null;
+      if (this.listeners.size === 0) {
+        if (this.debounceTimer) {
+          clearTimeout(this.debounceTimer);
+          this.debounceTimer = null;
+        }
+        if (this.channel) {
+          this.client.removeChannel(this.channel);
+          this.channel = null;
+        }
       }
     };
   }
@@ -448,21 +467,35 @@ export class SupabaseGameStore implements GameStore {
     );
     this.scheduleRefresh();
 
-    setTimeout(async () => {
-      await Promise.all(
-        entries.map(({ roundId, judgeScore }) => {
-          const safeScore = Math.max(1, Math.min(100, Math.round(judgeScore)));
-          return this.client.rpc("settle_round", {
-            p_round_id: roundId,
-            p_judge_score: safeScore,
-          });
-        })
-      );
-      this.scheduleRefresh();
+    const timer = setTimeout(async () => {
+      this.settleTimers.delete(timer);
+      try {
+        await Promise.all(
+          entries.map(({ roundId, judgeScore }) => {
+            const safeScore = Math.max(1, Math.min(100, Math.round(judgeScore)));
+            return this.client.rpc("settle_round", {
+              p_round_id: roundId,
+              p_judge_score: safeScore,
+            });
+          })
+        );
+        this.scheduleRefresh();
+      } catch {
+        // Ignore transient settlement errors if event was reset
+      }
     }, 2500);
+    this.settleTimers.add(timer);
   }
 
   async resetEvent(): Promise<void> {
+    for (const timer of this.settleTimers) {
+      clearTimeout(timer);
+    }
+    this.settleTimers.clear();
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
     await this.client.from("bets").delete().neq("id", "");
     await this.client.from("rounds").delete().neq("id", "");
     await this.client.from("players").delete().neq("id", "");

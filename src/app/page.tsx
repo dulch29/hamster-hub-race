@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { BailoutModal } from "@/components/betting/BailoutModal";
+import dynamic from "next/dynamic";
 import { BettingPanel } from "@/components/betting/BettingPanel";
 import { ArcadeNav } from "@/components/layout/ArcadeNav";
+import { ZzzTransitionOverlay } from "@/components/layout/ZzzTransitionOverlay";
 import { CrowdPromenade } from "@/components/race/CrowdPromenade";
 import { HamsterRaceTrack } from "@/components/race/HamsterRaceTrack";
 import { HamsterSprite } from "@/components/race/HamsterSprite";
@@ -12,10 +13,17 @@ import { TensionRevealOverlay } from "@/components/race/TensionRevealOverlay";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { calculateHypeLevel } from "@/lib/betting-helpers";
 import { calculateTrackPositions } from "@/lib/game-engine";
 import { useGameStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { CheerKind, TRACKS, TrackId } from "@/types/game";
+
+const BailoutModal = dynamic(
+  () =>
+    import("@/components/betting/BailoutModal").then((m) => m.BailoutModal),
+  { ssr: false }
+);
 
 export default function PlayerPage() {
   const {
@@ -36,9 +44,24 @@ export default function PlayerPage() {
 
   const [nickname, setNickname] = React.useState("");
   const [selectedTrack, setSelectedTrack] = React.useState<TrackId>("unity_3d");
-  const [joining, setJoining] = React.useState(false);
+  const [joinStatus, setJoinStatus] = React.useState<
+    "idle" | "loading" | "success"
+  >("idle");
+  const [wipeActive, setWipeActive] = React.useState(false);
+  const [warpSelfTrigger, setWarpSelfTrigger] = React.useState(0);
   const [joinError, setJoinError] = React.useState<string | null>(null);
   const [bailoutOpen, setBailoutOpen] = React.useState(false);
+
+  const pendingPlayerIdRef = React.useRef<string | null>(null);
+  const joinSuccessTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+
+  React.useEffect(() => {
+    return () => {
+      if (joinSuccessTimerRef.current) clearTimeout(joinSuccessTimerRef.current);
+    };
+  }, []);
 
   const positions = React.useMemo(
     () =>
@@ -51,57 +74,88 @@ export default function PlayerPage() {
     [snapshot.teams, snapshot.players, snapshot.rounds, snapshot.bets]
   );
 
+  const activeRoundIds = React.useMemo(
+    () => new Set(activeRounds.map((r) => r.id)),
+    [activeRounds]
+  );
+
   const playerBets = React.useMemo(() => {
     if (!currentPlayer || activeRounds.length === 0) return [];
-    const activeIds = new Set(activeRounds.map((r) => r.id));
     return snapshot.bets.filter(
-      (b) => b.playerId === currentPlayer.id && activeIds.has(b.roundId)
+      (b) => b.playerId === currentPlayer.id && activeRoundIds.has(b.roundId)
     );
-  }, [snapshot.bets, activeRounds, currentPlayer]);
+  }, [snapshot.bets, activeRounds.length, activeRoundIds, currentPlayer]);
 
-  const activeRoundIds = new Set(activeRounds.map((r) => r.id));
-  const setBetsCount = snapshot.bets.filter((b) =>
-    activeRoundIds.has(b.roundId)
-  ).length;
-  const hypeLevel = Math.min(100, cheers.length * 14 + setBetsCount * 4);
+  const setBetsCount = React.useMemo(
+    () => snapshot.bets.filter((b) => activeRoundIds.has(b.roundId)).length,
+    [snapshot.bets, activeRoundIds]
+  );
+
+  const hypeLevel = calculateHypeLevel(cheers.length, setBetsCount);
   const isOverdrive = hypeLevel >= 100;
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (joinStatus !== "idle" || wipeActive) return;
     if (!nickname.trim()) {
       setJoinError("กรุณาใส่ชื่อเล่น");
       return;
     }
-    setJoining(true);
+    setJoinStatus("loading");
     setJoinError(null);
     try {
       const id = await store.joinPlayer(nickname, selectedTrack);
-      setPlayerId(id);
+      pendingPlayerIdRef.current = id;
+      setJoinStatus("success");
+      if (joinSuccessTimerRef.current) clearTimeout(joinSuccessTimerRef.current);
+      joinSuccessTimerRef.current = setTimeout(() => {
+        joinSuccessTimerRef.current = null;
+        setWipeActive(true);
+      }, 220);
     } catch (err) {
       setJoinError(err instanceof Error ? err.message : "เข้าเล่นไม่สำเร็จ");
-    } finally {
-      setJoining(false);
+      setJoinStatus("idle");
     }
   };
 
-  const handlePlaceBet = async (
-    roundId: string,
-    predictedScore: number,
-    wager: number
-  ) => {
-    if (!currentPlayer) return;
-    await store.placeBet(roundId, currentPlayer.id, predictedScore, wager);
-  };
+  const handleWipeMidpoint = React.useCallback(() => {
+    const pendingId = pendingPlayerIdRef.current;
+    if (pendingId) {
+      pendingPlayerIdRef.current = null;
+      setPlayerId(pendingId);
+    }
+  }, [setPlayerId]);
 
-  const handleCheer = async (trackId: TrackId, kind: CheerKind) => {
-    if (!currentPlayer) return;
-    await store.sendCheer(trackId, currentPlayer.nickname, kind);
-  };
+  const handleWipeComplete = React.useCallback(() => {
+    setWipeActive(false);
+    setJoinStatus("idle");
+    setWarpSelfTrigger((c) => c + 1);
+  }, []);
 
-  const handleBailoutSpin = async () => {
+  const handlePlaceBet = React.useCallback(
+    async (roundId: string, predictedScore: number, wager: number) => {
+      if (!currentPlayer) return;
+      await store.placeBet(roundId, currentPlayer.id, predictedScore, wager);
+    },
+    [store, currentPlayer]
+  );
+
+  const handleCheer = React.useCallback(
+    async (trackId: TrackId, kind: CheerKind) => {
+      if (!currentPlayer) return;
+      await store.sendCheer(trackId, currentPlayer.nickname, kind);
+    },
+    [store, currentPlayer]
+  );
+
+  const handleBailoutSpin = React.useCallback(async () => {
     if (!currentPlayer) throw new Error("ไม่พบผู้เล่น");
     return store.claimBailout(currentPlayer.id, activeRound?.id ?? null);
-  };
+  }, [store, currentPlayer, activeRound?.id]);
+
+  const handleOpenBailout = React.useCallback(() => {
+    setBailoutOpen(true);
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -127,6 +181,7 @@ export default function PlayerPage() {
             crowdMap={crowdMap}
             currentPlayer={currentPlayer}
             onMoveSelf={broadcastCrowd}
+            warpSelfTrigger={warpSelfTrigger}
           />
           <LiveTicker
             teams={snapshot.teams}
@@ -136,6 +191,7 @@ export default function PlayerPage() {
             cheers={cheers}
             activeTeam={activeTeam}
             activeRound={activeRound}
+            positions={positions}
           />
         </section>
 
@@ -149,7 +205,7 @@ export default function PlayerPage() {
             countdownSecondsLeft={countdownSecondsLeft}
             onPlaceBet={handlePlaceBet}
             onCheer={handleCheer}
-            onOpenBailout={() => setBailoutOpen(true)}
+            onOpenBailout={handleOpenBailout}
           />
         </aside>
       </main>
@@ -218,18 +274,27 @@ export default function PlayerPage() {
 
             {joinError && <p className="text-xs text-destructive">{joinError}</p>}
 
-            <Button type="submit" size="lg" disabled={joining}>
-              {joining ? "กำลังเข้าสู่สนาม..." : "รับ 100 Coin แล้วลุยเลย!"}
+            <Button
+              type="submit"
+              size="lg"
+              status={joinStatus}
+              loadingText="SYNCING..."
+              successText="DONE"
+              disabled={joinStatus !== "idle" || wipeActive}
+            >
+              รับ 100 Coin แล้วลุยเลย!
             </Button>
           </form>
         </DialogContent>
       </Dialog>
 
-      <BailoutModal
-        open={bailoutOpen}
-        onOpenChange={setBailoutOpen}
-        onSpin={handleBailoutSpin}
-      />
+      {bailoutOpen && (
+        <BailoutModal
+          open={bailoutOpen}
+          onOpenChange={setBailoutOpen}
+          onSpin={handleBailoutSpin}
+        />
+      )}
 
       <TensionRevealOverlay
         rounds={activeRounds}
@@ -238,6 +303,13 @@ export default function PlayerPage() {
         players={snapshot.players}
         currentPlayer={currentPlayer}
         soundEnabled={false}
+      />
+
+      <ZzzTransitionOverlay
+        active={wipeActive}
+        label="HAMSTER HUB // ENTERING ARENA"
+        onMidpoint={handleWipeMidpoint}
+        onComplete={handleWipeComplete}
       />
     </div>
   );

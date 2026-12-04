@@ -3,9 +3,19 @@
 import * as React from "react";
 import { Radio } from "lucide-react";
 import { calculateTrackPositions } from "@/lib/game-engine";
-import { Bet, CheerEvent, Player, Round, Team, TRACKS, TRACK_MAP } from "@/types/game";
+import {
+  Bet,
+  CheerEvent,
+  Player,
+  Round,
+  Team,
+  TRACKS,
+  TRACK_MAP,
+  TrackId,
+  TrackRacePosition,
+} from "@/types/game";
 
-export function LiveTicker({
+export const LiveTicker = React.memo(function LiveTicker({
   teams,
   players,
   rounds,
@@ -13,6 +23,7 @@ export function LiveTicker({
   cheers,
   activeTeam,
   activeRound,
+  positions,
 }: {
   teams: Team[];
   players: Player[];
@@ -21,9 +32,10 @@ export function LiveTicker({
   cheers: CheerEvent[];
   activeTeam: Team | null;
   activeRound: Round | null;
+  positions?: Record<TrackId, TrackRacePosition>;
 }) {
   const items = React.useMemo(() => {
-    const pos = calculateTrackPositions(teams, players, rounds, bets);
+    const pos = positions ?? calculateTrackPositions(teams, players, rounds, bets);
     let leaderName = "WAITING FOR RACE";
     let bestSeg = 0;
     for (const t of TRACKS) {
@@ -53,7 +65,7 @@ export function LiveTicker({
     }
 
     return list;
-  }, [teams, players, rounds, bets, cheers, activeTeam, activeRound]);
+  }, [positions, teams, players, rounds, bets, cheers, activeTeam, activeRound]);
 
   const trackLine = items.join("   ///   ");
 
@@ -72,4 +84,4 @@ export function LiveTicker({
       </div>
     </div>
   );
-}
+});

@@ -23,29 +23,80 @@ export function BailoutModal({
   } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
+  const spinIntervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+  const spinDelayTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = React.useRef(true);
+  const spinSessionRef = React.useRef(0);
+
+  const clearSpinTimers = React.useCallback(() => {
+    if (spinIntervalRef.current) {
+      clearInterval(spinIntervalRef.current);
+      spinIntervalRef.current = null;
+    }
+    if (spinDelayTimerRef.current) {
+      clearTimeout(spinDelayTimerRef.current);
+      spinDelayTimerRef.current = null;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      spinSessionRef.current += 1;
+      clearSpinTimers();
+    };
+  }, [clearSpinTimers]);
+
+  React.useEffect(() => {
+    if (!open) {
+      spinSessionRef.current += 1;
+      clearSpinTimers();
+      setSpinning(false);
+    }
+  }, [open, clearSpinTimers]);
+
   const handleSpin = async () => {
+    if (spinning) return;
+    const sessionId = ++spinSessionRef.current;
+    clearSpinTimers();
     setSpinning(true);
     setError(null);
-    const interval = setInterval(() => {
+
+    spinIntervalRef.current = setInterval(() => {
       setRollingCoins(Math.floor(Math.random() * 16) + 15);
       playTickSound();
     }, 75);
 
     try {
-      await new Promise((r) => setTimeout(r, 650));
+      await new Promise<void>((resolve) => {
+        spinDelayTimerRef.current = setTimeout(() => {
+          spinDelayTimerRef.current = null;
+          resolve();
+        }, 650);
+      });
+      if (!mountedRef.current || spinSessionRef.current !== sessionId) return;
       const reward = await onSpin();
-      clearInterval(interval);
+      if (!mountedRef.current || spinSessionRef.current !== sessionId) return;
+      clearSpinTimers();
       playJackpotChime();
       setResult(reward);
     } catch (err) {
-      clearInterval(interval);
+      if (!mountedRef.current || spinSessionRef.current !== sessionId) return;
+      clearSpinTimers();
       setError(err instanceof Error ? err.message : "ไม่สามารถขอค่าขนมได้");
     } finally {
-      setSpinning(false);
+      if (mountedRef.current && spinSessionRef.current === sessionId) {
+        clearSpinTimers();
+        setSpinning(false);
+      }
     }
   };
 
   const handleClose = () => {
+    spinSessionRef.current += 1;
+    clearSpinTimers();
+    setSpinning(false);
     setResult(null);
     setError(null);
     onOpenChange(false);
@@ -96,11 +147,13 @@ export function BailoutModal({
           <Button
             className="w-full"
             size="lg"
+            status={spinning ? "loading" : "idle"}
+            loadingText="SYNCING..."
             disabled={spinning}
             onClick={handleSpin}
           >
             <Sparkles className="h-4 w-4" />
-            {spinning ? "กำลังเปิดกล่องเสบียง..." : "เปิดกล่องรับ 15–30 Coin ฟรี"}
+            เปิดกล่องรับ 15–30 Coin ฟรี
           </Button>
         )}
       </DialogContent>

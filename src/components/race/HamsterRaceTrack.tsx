@@ -24,7 +24,7 @@ const CHEER_META: Record<
   clap: { label: "HYPE", color: "#38bdf8", Icon: Zap },
 };
 
-export function HamsterRaceTrack({
+export const HamsterRaceTrack = React.memo(function HamsterRaceTrack({
   positions,
   cheers,
   variant = "compact",
@@ -46,6 +46,28 @@ export function HamsterRaceTrack({
   overdrive?: boolean;
 }) {
   const isStage = variant === "stage";
+  const laneMeasureRef = React.useRef<HTMLDivElement | null>(null);
+  const [laneWidth, setLaneWidth] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    const el = laneMeasureRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const nextWidth = el.getBoundingClientRect().width || el.clientWidth;
+      if (nextWidth > 0) {
+        setLaneWidth((prev) =>
+          prev !== null && Math.abs(prev - nextWidth) < 0.5 ? prev : nextWidth
+        );
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const leaderTrackId = React.useMemo(() => {
     let bestId: TrackId | null = null;
@@ -59,6 +81,32 @@ export function HamsterRaceTrack({
     }
     return bestId;
   }, [positions]);
+
+  const roundByTeamId = React.useMemo(() => {
+    const map = new Map<string, Round>();
+    for (const r of activeRounds) {
+      map.set(r.teamId, r);
+    }
+    return map;
+  }, [activeRounds]);
+
+  const cheersByTrack = React.useMemo(() => {
+    const grouped: Record<TrackId, CheerEvent[]> = {
+      unity_3d: [],
+      unity_2d: [],
+      webapp: [],
+      roblox: [],
+    };
+    for (const cheer of cheers) {
+      grouped[cheer.trackId].push(cheer);
+    }
+    for (const track of TRACKS) {
+      if (grouped[track.id].length > 6) {
+        grouped[track.id] = grouped[track.id].slice(-6);
+      }
+    }
+    return grouped;
+  }, [cheers]);
 
   return (
     <div
@@ -107,12 +155,12 @@ export function HamsterRaceTrack({
             const isLeader = leaderTrackId === track.id;
             const laneTeam = activeTeamsByTrack?.[track.id] ?? null;
             const laneRound = laneTeam
-              ? activeRounds.find((r) => r.teamId === laneTeam.id) ?? null
+              ? roundByTeamId.get(laneTeam.id) ?? null
               : null;
             const laneStatus = laneRound?.status ?? roundStatus ?? null;
             const isPresenting =
               Boolean(laneTeam) || activeTrackId === track.id;
-            const trackCheers = cheers.filter((c) => c.trackId === track.id);
+            const trackCheers = cheersByTrack[track.id];
             const isRoundSettled = laneStatus === "settled" && isPresenting;
             const isMoving =
               pos.segment > 0 || trackCheers.length > 0 || laneStatus === "open";
@@ -160,7 +208,10 @@ export function HamsterRaceTrack({
                 </div>
 
                 {/* 2. RIGHT: Continuous Marathon Asphalt Lane */}
-                <div className="relative flex-1 overflow-hidden">
+                <div
+                  ref={laneIdx === 0 ? laneMeasureRef : undefined}
+                  className="relative flex-1 overflow-hidden"
+                >
                   {/* Scrolling Marathon Road Dash Lines */}
                   <div
                     aria-hidden="true"
@@ -177,7 +228,7 @@ export function HamsterRaceTrack({
                   {/* Checkered Finish Line on Right Edge */}
                   <div className="absolute inset-y-0 right-3 sm:right-5 w-3.5 arcade-finish-line border-x-2 border-[#0a0b0f] pointer-events-none z-10" />
 
-                  {/* Smooth Energy Boost Rail (No Numbered Dots) */}
+                  {/* Smooth Energy Boost Rail (GPU scaleX) */}
                   <div
                     className={cn(
                       "absolute bottom-1.5 left-2 right-7 sm:right-9 h-1.5 rounded-full bg-[#0a0b0f] border overflow-hidden z-10 pointer-events-none transition-colors duration-150",
@@ -185,9 +236,9 @@ export function HamsterRaceTrack({
                     )}
                   >
                     <div
-                      className="h-full transition-[width] duration-500 ease-out"
+                      className="h-full w-full origin-left transition-transform duration-500 ease-out will-change-transform"
                       style={{
-                        width: `${progressPct}%`,
+                        transform: `scaleX(${progressPct / 100})`,
                         backgroundColor: track.accent,
                       }}
                     />
@@ -195,8 +246,20 @@ export function HamsterRaceTrack({
 
                   {/* Running Hamster + Speed Streaks */}
                   <div
-                    className="absolute top-[45%] -translate-y-1/2 -translate-x-1/2 transition-all duration-500 ease-out z-20 flex items-center gap-1"
-                    style={{ left: `${pct}%` }}
+                    className={cn(
+                      "absolute top-[45%] z-20 flex items-center gap-1",
+                      laneWidth !== null
+                        ? "transition-transform duration-500 ease-out will-change-transform"
+                        : "-translate-y-1/2 -translate-x-1/2"
+                    )}
+                    style={
+                      laneWidth !== null
+                        ? {
+                            left: 0,
+                            transform: `translate3d(${(pct / 100) * laneWidth}px, -50%, 0) translateX(-50%)`,
+                          }
+                        : { left: `${pct}%` }
+                    }
                   >
                     {isMoving && !isRoundSettled && (
                       <div
@@ -246,7 +309,7 @@ export function HamsterRaceTrack({
 
                   {/* Floating Kinetic Cheer Callout Chips */}
                   <div className="absolute inset-0 pointer-events-none overflow-hidden z-30">
-                    {trackCheers.slice(-6).map((cheer, idx) => {
+                    {trackCheers.map((cheer, idx) => {
                       const meta = CHEER_META[cheer.kind];
                       const Icon = meta.Icon;
                       return (
@@ -280,4 +343,4 @@ export function HamsterRaceTrack({
       <div className="h-2.5 street-curb border-y-2 border-[#0a0b0f]" />
     </div>
   );
-}
+});

@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { Flame, Timer, Trophy, Users, Volume2, VolumeX } from "lucide-react";
-import { LeaderboardTabs } from "@/components/leaderboard/LeaderboardTabs";
 import { CrowdPromenade } from "@/components/race/CrowdPromenade";
 import { HamsterRaceTrack } from "@/components/race/HamsterRaceTrack";
 import { LiveTicker } from "@/components/race/LiveTicker";
@@ -12,9 +12,21 @@ import { TensionRevealOverlay } from "@/components/race/TensionRevealOverlay";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { calculateTrackPositions, rankGamblers } from "@/lib/game-engine";
-import { playTickSound } from "@/lib/sound";
+import {
+  isSoundMuted,
+  playTickSound,
+  playUiSnap,
+  toggleSoundMuted,
+} from "@/lib/sound";
 import { useGameStore } from "@/lib/store";
-import { TRACK_MAP } from "@/types/game";
+
+const LeaderboardTabs = dynamic(
+  () =>
+    import("@/components/leaderboard/LeaderboardTabs").then(
+      (m) => m.LeaderboardTabs
+    ),
+  { ssr: false }
+);
 
 export default function StagePage() {
   const {
@@ -38,6 +50,7 @@ export default function StagePage() {
   }, [countdownSecondsLeft, soundEnabled]);
 
   React.useEffect(() => {
+    setSoundEnabled(!isSoundMuted());
     if (typeof window !== "undefined") {
       setJoinUrl(window.location.origin);
     }
@@ -59,10 +72,14 @@ export default function StagePage() {
     [snapshot.players]
   );
 
-  const activeRoundIds = new Set(activeRounds.map((r) => r.id));
-  const roundBetCount = snapshot.bets.filter((b) =>
-    activeRoundIds.has(b.roundId)
-  ).length;
+  const activeRoundIds = React.useMemo(
+    () => new Set(activeRounds.map((r) => r.id)),
+    [activeRounds]
+  );
+  const roundBetCount = React.useMemo(
+    () => snapshot.bets.filter((b) => activeRoundIds.has(b.roundId)).length,
+    [snapshot.bets, activeRoundIds]
+  );
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -120,8 +137,14 @@ export default function StagePage() {
           <Button
             variant="outline"
             size="icon"
+            sound={false}
             aria-label={soundEnabled ? "ปิดเสียง" : "เปิดเสียง"}
-            onClick={() => setSoundEnabled((s) => !s)}
+            aria-pressed={!soundEnabled}
+            onClick={() => {
+              const nextMuted = toggleSoundMuted();
+              setSoundEnabled(!nextMuted);
+              if (!nextMuted) playUiSnap();
+            }}
           >
             {soundEnabled ? (
               <Volume2 className="h-4 w-4 text-primary" />
@@ -153,6 +176,7 @@ export default function StagePage() {
                 crowdMap={crowdMap}
                 currentPlayer={null}
                 isStage={true}
+                soundEnabled={soundEnabled}
               />
               <LiveTicker
                 teams={snapshot.teams}
@@ -162,6 +186,7 @@ export default function StagePage() {
                 cheers={cheers}
                 activeTeam={activeTeam}
                 activeRound={activeRound}
+                positions={positions}
               />
             </div>
           )}

@@ -6,7 +6,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { playBetLockSound, playBoostBlip } from "@/lib/sound";
+import {
+  clampPredictionScore,
+  computeProgressScaleX,
+  resolveDefaultRoundId,
+} from "@/lib/betting-helpers";
+import {
+  playBetLockSound,
+  playBoostBlip,
+  playTickSound,
+  playUiSnap,
+} from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import {
   Bet,
@@ -17,6 +27,12 @@ import {
   TRACK_MAP,
   TrackId,
 } from "@/types/game";
+
+export {
+  clampPredictionScore,
+  computeProgressScaleX,
+  resolveDefaultRoundId,
+} from "@/lib/betting-helpers";
 
 const WAGER_PRESETS = [10, 25, 50];
 
@@ -50,7 +66,7 @@ const CHEER_SKILLS: Array<{
   },
 ];
 
-export function BettingPanel({
+export const BettingPanel = React.memo(function BettingPanel({
   player,
   activeRounds,
   teams,
@@ -81,7 +97,10 @@ export function BettingPanel({
   const [score, setScore] = React.useState<number>(80);
   const [bumpKey, setBumpKey] = React.useState<number>(0);
   const [wager, setWager] = React.useState<number>(25);
+  const [wagerBumpKey, setWagerBumpKey] = React.useState<number>(0);
   const [submitting, setSubmitting] = React.useState(false);
+  const [betJustLocked, setBetJustLocked] = React.useState(false);
+  const [kickedRoundId, setKickedRoundId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [cheerCooldownKey, setCheerCooldownKey] = React.useState<number>(0);
   const [cheerCooldown, setCheerCooldown] = React.useState(false);
@@ -92,28 +111,53 @@ export function BettingPanel({
   } | null>(null);
 
   const comboResetRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const popTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cooldownTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lockedStampTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const skewTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (comboResetRef.current) clearTimeout(comboResetRef.current);
+      if (popTimerRef.current) clearTimeout(popTimerRef.current);
+      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+      if (lockedStampTimerRef.current) clearTimeout(lockedStampTimerRef.current);
+      if (skewTimerRef.current) clearTimeout(skewTimerRef.current);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    setBetJustLocked(false);
+    if (lockedStampTimerRef.current) {
+      clearTimeout(lockedStampTimerRef.current);
+      lockedStampTimerRef.current = null;
+    }
+  }, [selectedRoundId]);
+
+  const teamById = React.useMemo(() => {
+    const map = new Map<string, Team>();
+    for (const t of teams) map.set(t.id, t);
+    return map;
+  }, [teams]);
+
+  const betRoundIds = React.useMemo(() => {
+    const ids = new Set<string>();
+    for (const b of playerBets) ids.add(b.roundId);
+    return ids;
+  }, [playerBets]);
 
   // Auto-select player's own track round or first active round when a Set opens
   React.useEffect(() => {
-    if (activeRounds.length === 0) {
-      setSelectedRoundId(null);
-      return;
+    const nextRoundId = resolveDefaultRoundId(
+      activeRounds,
+      selectedRoundId,
+      player,
+      teamById
+    );
+    if (nextRoundId !== selectedRoundId) {
+      setSelectedRoundId(nextRoundId);
     }
-    if (selectedRoundId && activeRounds.some((r) => r.id === selectedRoundId)) {
-      return;
-    }
-    if (player) {
-      const ownTrackRound = activeRounds.find((r) => {
-        const tm = teams.find((t) => t.id === r.teamId);
-        return tm?.trackId === player.trackId;
-      });
-      if (ownTrackRound) {
-        setSelectedRoundId(ownTrackRound.id);
-        return;
-      }
-    }
-    setSelectedRoundId(activeRounds[0].id);
-  }, [activeRounds, selectedRoundId, player, teams]);
+  }, [activeRounds, selectedRoundId, player, teamById]);
 
   React.useEffect(() => {
     if (player && wager > player.coins && player.coins > 0) {
@@ -126,22 +170,30 @@ export function BettingPanel({
   const selectedRound =
     activeRounds.find((r) => r.id === selectedRoundId) ?? activeRounds[0] ?? null;
   const selectedTeam = selectedRound
-    ? teams.find((t) => t.id === selectedRound.teamId) ?? null
+    ? teamById.get(selectedRound.teamId) ?? null
     : null;
   const existingBet = selectedRound
     ? playerBets.find((b) => b.roundId === selectedRound.id) ?? null
     : null;
 
   const updateScore = (next: number) => {
-    const clamped = Math.max(1, Math.min(100, next));
+    const clamped = clampPredictionScore(next);
     setScore(clamped);
     setBumpKey((k) => k + 1);
+  };
+
+  const selectWager = (nextWager: number) => {
+    playTickSound();
+    setWager(nextWager);
+    setWagerBumpKey((k) => k + 1);
   };
 
   const showPop = (text: string) => {
     const id = Date.now();
     setCombatPop({ id, text });
-    setTimeout(() => {
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = setTimeout(() => {
+      popTimerRef.current = null;
       setCombatPop((cur) => (cur?.id === id ? null : cur));
     }, 950);
   };
@@ -154,6 +206,12 @@ export function BettingPanel({
     try {
       await onPlaceBet(selectedRound.id, score, wager);
       playBetLockSound();
+      setBetJustLocked(true);
+      if (lockedStampTimerRef.current) clearTimeout(lockedStampTimerRef.current);
+      lockedStampTimerRef.current = setTimeout(() => {
+        lockedStampTimerRef.current = null;
+        setBetJustLocked(false);
+      }, 1600);
       showPop(`-${wager} COIN · LOCKED`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "ไม่สามารถลงเดิมพันได้");
@@ -171,12 +229,22 @@ export function BettingPanel({
     const nextCombo = cheerCombo + 1;
     setCheerCombo(nextCombo);
     if (comboResetRef.current) clearTimeout(comboResetRef.current);
-    comboResetRef.current = setTimeout(() => setCheerCombo(0), 5000);
+    comboResetRef.current = setTimeout(() => {
+      comboResetRef.current = null;
+      setCheerCombo(0);
+    }, 5000);
 
     const targetTrack = selectedTeam?.trackId ?? player?.trackId ?? "unity_3d";
-    await onCheer(targetTrack, kind);
-    showPop(nextCombo > 1 ? `${tag} · COMBO x${nextCombo}` : `${tag} BOOST!`);
-    setTimeout(() => setCheerCooldown(false), 1200);
+    try {
+      await onCheer(targetTrack, kind);
+      showPop(nextCombo > 1 ? `${tag} · COMBO x${nextCombo}` : `${tag} BOOST!`);
+    } finally {
+      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+      cooldownTimerRef.current = setTimeout(() => {
+        cooldownTimerRef.current = null;
+        setCheerCooldown(false);
+      }, 1200);
+    }
   };
 
   const isRoundOpen = selectedRound?.status === "open";
@@ -218,11 +286,21 @@ export function BettingPanel({
               disabled={cheerCooldown || !player}
               onClick={() => handleCheerClick(skill.kind, skill.tag)}
               className={cn(
-                "relative min-h-[56px] rounded-lg border-2 border-[#050608] bg-secondary px-2.5 py-2 flex flex-col items-center justify-center gap-1 overflow-hidden cursor-pointer shadow-[3px_3px_0px_#050608] transition-[transform,background-color,opacity] duration-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050608] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
-                cheerCooldown ? "opacity-75" : "hover:bg-accent"
+                "group zzz-btn relative min-h-[56px] rounded-lg border-2 border-[#050608] bg-secondary px-2.5 py-2 flex flex-col items-center justify-center gap-1 overflow-hidden cursor-pointer shadow-[3px_3px_0px_#050608] transition-[transform,background-color,opacity] duration-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#050608] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+                !cheerCooldown && player
+                  ? "hover:bg-accent hover:-translate-y-[2px] hover:shadow-[3px_5px_0px_#050608]"
+                  : "opacity-75"
               )}
             >
-              <div className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+              >
+                <span className="zzz-zap-layer absolute inset-0 bg-white/15" />
+                <span className="zzz-glint-layer absolute inset-y-[-25%] left-0 w-10 bg-white/30" />
+              </span>
+
+              <div className="relative z-10 flex items-center gap-1.5">
                 <span
                   className="h-5 w-5 rounded flex items-center justify-center border border-[#050608] bg-[#090a0d]"
                   style={{ color: skill.accent }}
@@ -233,7 +311,7 @@ export function BettingPanel({
                   {skill.tag}
                 </span>
               </div>
-              <span className="text-xs font-black text-foreground leading-none">
+              <span className="relative z-10 text-xs font-black text-foreground leading-none">
                 {skill.label}
               </span>
 
@@ -319,41 +397,56 @@ export function BettingPanel({
         {activeRounds.length > 0 && (
           <div className="grid grid-cols-4 gap-1.5">
             {activeRounds.map((r) => {
-              const tm = teams.find((t) => t.id === r.teamId);
+              const tm = teamById.get(r.teamId);
               if (!tm) return null;
               const tr = TRACK_MAP[tm.trackId];
               const isSelected = selectedRound?.id === r.id;
-              const hasBet = playerBets.some((b) => b.roundId === r.id);
+              const hasBet = betRoundIds.has(r.id);
 
               return (
                 <button
                   key={r.id}
                   type="button"
                   onClick={() => {
+                    playUiSnap();
                     setSelectedRoundId(r.id);
                     setError(null);
+                    setKickedRoundId(r.id);
+                    if (skewTimerRef.current) clearTimeout(skewTimerRef.current);
+                    skewTimerRef.current = setTimeout(() => {
+                      skewTimerRef.current = null;
+                      setKickedRoundId((cur) => (cur === r.id ? null : cur));
+                    }, 240);
                   }}
                   className={cn(
-                    "relative rounded-lg border-2 p-1.5 flex flex-col items-center gap-1 cursor-pointer transition-colors duration-100",
+                    "group zzz-btn relative rounded-lg border-2 p-1.5 flex flex-col items-center gap-1 cursor-pointer transition-[transform,background-color,border-color] duration-100 hover:-translate-y-[2px] active:translate-x-[2px] active:translate-y-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isSelected
                       ? "border-primary bg-primary/15 shadow-[2px_2px_0px_#0a0b0f]"
-                      : "border-[#2e3140] bg-background hover:bg-accent"
+                      : "border-[#2e3140] bg-background hover:bg-accent hover:shadow-[2px_4px_0px_#0a0b0f]",
+                    kickedRoundId === r.id && "animate-skew-kick"
                   )}
                 >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+                  >
+                    <span className="zzz-zap-layer absolute inset-0 bg-white/15" />
+                    <span className="zzz-glint-layer absolute inset-y-[-25%] left-0 w-10 bg-white/30" />
+                  </span>
                   <img
                     src={tr.logo}
                     alt={tr.name}
-                    className="h-6 w-6 rounded object-contain"
+                    className="relative z-10 h-6 w-6 rounded object-contain"
                   />
-                  <span className="text-[10px] font-black truncate w-full text-center leading-none">
+                  <span className="relative z-10 text-[10px] font-black truncate w-full text-center leading-none">
                     {tm.name}
                   </span>
                   {hasBet && (
                     <span
                       title="ลงเดิมพันแล้ว"
-                      className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-success text-success-foreground border border-[#0a0b0f] flex items-center justify-center"
+                      className="absolute -top-1.5 -right-1.5 z-20 h-4 w-4 rounded-full bg-success text-success-foreground border border-[#0a0b0f] flex items-center justify-center"
                     >
-                      <Check className="h-2.5 w-2.5" />
+                      <Check className="h-2.5 w-2.5" aria-hidden="true" />
                     </span>
                   )}
                 </button>
@@ -377,8 +470,10 @@ export function BettingPanel({
           </div>
           <div className="h-2 rounded-full bg-[#0a0b0f] border border-[#2e3140] overflow-hidden">
             <div
-              className="h-full bg-primary transition-[width] duration-300 ease-out"
-              style={{ width: `${Math.min(100, hypeLevel)}%` }}
+              className="h-full w-full origin-left bg-primary transition-transform duration-300 ease-out will-change-transform"
+              style={{
+                transform: `scaleX(${computeProgressScaleX(hypeLevel)})`,
+              }}
             />
           </div>
         </div>
@@ -436,8 +531,10 @@ export function BettingPanel({
 
               <div className="relative h-5 rounded-md border-2 border-[#050608] bg-[#090a0d] overflow-hidden p-0.5">
                 <div
-                  className="h-full rounded-sm bg-primary transition-[width] duration-100 ease-out"
-                  style={{ width: `${score}%` }}
+                  className="h-full w-full origin-left rounded-sm bg-primary transition-transform duration-100 ease-out will-change-transform"
+                  style={{
+                    transform: `scaleX(${computeProgressScaleX(score)})`,
+                  }}
                 />
                 <input
                   id="score-range"
@@ -457,7 +554,11 @@ export function BettingPanel({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => updateScore(score + delta)}
+                    sound={false}
+                    onClick={() => {
+                      playTickSound();
+                      updateScore(score + delta);
+                    }}
                     className="tabular-nums"
                   >
                     {delta > 0 ? `+${delta}` : delta}
@@ -469,7 +570,10 @@ export function BettingPanel({
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="font-black">ลงเดิมพัน (Coin)</span>
-                <span className="text-xs font-bold text-primary tabular-nums">
+                <span
+                  key={wagerBumpKey}
+                  className="inline-block animate-score-bump text-xs font-bold text-primary tabular-nums"
+                >
                   Jackpot เป๊ะ: +{wager * potentialMultiplier} Coin ({potentialMultiplier}x)
                 </span>
               </div>
@@ -481,8 +585,9 @@ export function BettingPanel({
                     type="button"
                     variant={wager === preset ? "default" : "outline"}
                     size="sm"
+                    sound={false}
                     disabled={player.coins < preset}
-                    onClick={() => setWager(preset)}
+                    onClick={() => selectWager(preset)}
                     className="tabular-nums"
                   >
                     {preset}
@@ -492,7 +597,8 @@ export function BettingPanel({
                   type="button"
                   variant={wager === player.coins ? "default" : "outline"}
                   size="sm"
-                  onClick={() => setWager(player.coins)}
+                  sound={false}
+                  onClick={() => selectWager(player.coins)}
                   className="tabular-nums"
                 >
                   ALL-IN
@@ -502,10 +608,15 @@ export function BettingPanel({
 
             {error && <p className="text-xs text-destructive">{error}</p>}
 
-            <Button type="submit" size="lg" disabled={submitting || wager <= 0}>
-              {submitting
-                ? "กำลังส่งโพย..."
-                : `LOCK IN ${wager} COIN @ ${score} คะแนน`}
+            <Button
+              type="submit"
+              size="lg"
+              status={submitting ? "loading" : "idle"}
+              loadingText="SYNCING..."
+              sound={false}
+              disabled={submitting || wager <= 0}
+            >
+              {`LOCK IN ${wager} COIN @ ${score} คะแนน`}
             </Button>
 
             <p className="text-[11px] text-muted-foreground text-center">
@@ -541,6 +652,11 @@ export function BettingPanel({
                         ? "เสียรอบนี้"
                         : `คืน +${existingBet.payout}`}
                   </Badge>
+                ) : betJustLocked ? (
+                  <Badge variant="success" className="animate-combo-slam gap-1">
+                    <Check className="h-3 w-3 stroke-[3]" aria-hidden="true" />
+                    <span>LOCKED</span>
+                  </Badge>
                 ) : (
                   <Badge variant="outline">รอลุ้นผล</Badge>
                 )}
@@ -563,4 +679,4 @@ export function BettingPanel({
       </CardContent>
     </Card>
   );
-}
+});

@@ -11,11 +11,14 @@ import {
   Pencil,
   Shield,
   Trophy,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { isSoundMuted, playUiSnap, toggleSoundMuted } from "@/lib/sound";
 import { getGameStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { Player, TRACK_MAP } from "@/types/game";
@@ -25,7 +28,7 @@ const PRIMARY_TABS = [
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
 ];
 
-export function ArcadeNav({
+export const ArcadeNav = React.memo(function ArcadeNav({
   currentPlayer,
 }: {
   currentPlayer?: Player | null;
@@ -33,36 +36,59 @@ export function ArcadeNav({
   const pathname = usePathname();
   const track = currentPlayer ? TRACK_MAP[currentPlayer.trackId] : null;
 
-  const prevCoinsRef = React.useRef<number | null>(null);
+  const prevPlayerRef = React.useRef<{ id: string; coins: number } | null>(null);
+  const coinDeltaTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const [coinDelta, setCoinDelta] = React.useState<{
     id: number;
     diff: number;
   } | null>(null);
   const [coinBumpKey, setCoinBumpKey] = React.useState(0);
 
+  const [muted, setMuted] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
   const [editName, setEditName] = React.useState("");
   const [savingName, setSavingName] = React.useState(false);
 
   React.useEffect(() => {
+    setMuted(isSoundMuted());
+    return () => {
+      if (coinDeltaTimerRef.current) clearTimeout(coinDeltaTimerRef.current);
+    };
+  }, []);
+
+  React.useEffect(() => {
     if (!currentPlayer) {
-      prevCoinsRef.current = null;
+      prevPlayerRef.current = null;
       return;
     }
-    const prev = prevCoinsRef.current;
-    if (prev !== null && prev !== currentPlayer.coins) {
-      const diff = currentPlayer.coins - prev;
+    const prev = prevPlayerRef.current;
+    if (
+      prev &&
+      prev.id === currentPlayer.id &&
+      prev.coins !== currentPlayer.coins
+    ) {
+      const diff = currentPlayer.coins - prev.coins;
       const id = Date.now();
       setCoinDelta({ id, diff });
       setCoinBumpKey((k) => k + 1);
-      const timer = setTimeout(() => {
+      if (coinDeltaTimerRef.current) clearTimeout(coinDeltaTimerRef.current);
+      coinDeltaTimerRef.current = setTimeout(() => {
+        coinDeltaTimerRef.current = null;
         setCoinDelta((cur) => (cur?.id === id ? null : cur));
       }, 1150);
-      prevCoinsRef.current = currentPlayer.coins;
-      return () => clearTimeout(timer);
     }
-    prevCoinsRef.current = currentPlayer.coins;
-  }, [currentPlayer?.coins, currentPlayer]);
+    prevPlayerRef.current = { id: currentPlayer.id, coins: currentPlayer.coins };
+  }, [currentPlayer?.id, currentPlayer?.coins]);
+
+  const handleToggleMute = React.useCallback(() => {
+    const nextMuted = toggleSoundMuted();
+    setMuted(nextMuted);
+    if (!nextMuted) {
+      playUiSnap();
+    }
+  }, []);
 
   const handleSaveNickname = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,6 +110,7 @@ export function ArcadeNav({
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/"
+              onClick={() => playUiSnap()}
               className="zzz-chamfer bg-primary text-primary-foreground px-3.5 py-1 shrink-0 active:translate-y-[1px] transition-transform duration-100"
             >
               <span className="inline-block font-black italic tracking-tight text-sm uppercase">
@@ -99,6 +126,7 @@ export function ArcadeNav({
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={() => playUiSnap()}
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-black transition-[transform,background-color,border-color] duration-100 whitespace-nowrap border-2 active:translate-y-[1px]",
                       active
@@ -114,7 +142,7 @@ export function ArcadeNav({
             </nav>
           </div>
 
-          {/* Right: RPG Player Wallet + Edit Nickname + Animated Coin Delta */}
+          {/* Right: RPG Player Wallet + Edit Nickname + Animated Coin Delta + Mute */}
           <div className="flex items-center gap-2 shrink-0">
             {currentPlayer && (
               <>
@@ -123,6 +151,7 @@ export function ArcadeNav({
                     type="button"
                     title="แก้ไขชื่อเล่น"
                     onClick={() => {
+                      playUiSnap();
                       setEditName(currentPlayer.nickname);
                       setEditOpen(true);
                     }}
@@ -144,6 +173,7 @@ export function ArcadeNav({
                   type="button"
                   aria-label="แก้ไขชื่อเล่น"
                   onClick={() => {
+                    playUiSnap();
                     setEditName(currentPlayer.nickname);
                     setEditOpen(true);
                   }}
@@ -185,9 +215,34 @@ export function ArcadeNav({
               </>
             )}
 
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              sound={false}
+              onClick={handleToggleMute}
+              aria-label={muted ? "เปิดเสียงเอฟเฟกต์" : "ปิดเสียงเอฟเฟกต์"}
+              aria-pressed={muted}
+              title={muted ? "Unmute SFX" : "Mute SFX"}
+              className="h-8 w-8"
+            >
+              {muted ? (
+                <VolumeX
+                  className="h-4 w-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Volume2
+                  className="h-4 w-4 text-primary"
+                  aria-hidden="true"
+                />
+              )}
+            </Button>
+
             <div className="hidden md:flex items-center gap-1 pl-1 border-l border-border">
               <Link
                 href="/stage"
+                onClick={() => playUiSnap()}
                 title="Stage Projector View"
                 className="inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
               >
@@ -195,6 +250,7 @@ export function ArcadeNav({
               </Link>
               <Link
                 href="/admin"
+                onClick={() => playUiSnap()}
                 title="Staff Admin Console"
                 className="inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
               >
@@ -229,8 +285,13 @@ export function ArcadeNav({
               >
                 ยกเลิก
               </Button>
-              <Button type="submit" disabled={savingName || !editName.trim()}>
-                {savingName ? "กำลังบันทึก..." : "บันทึกชื่อ"}
+              <Button
+                type="submit"
+                status={savingName ? "loading" : "idle"}
+                loadingText="SYNCING..."
+                disabled={savingName || !editName.trim()}
+              >
+                บันทึกชื่อ
               </Button>
             </div>
           </form>
@@ -238,4 +299,4 @@ export function ArcadeNav({
       </Dialog>
     </>
   );
-}
+});

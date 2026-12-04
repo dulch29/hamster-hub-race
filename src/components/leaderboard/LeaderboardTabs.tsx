@@ -6,10 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { rankGamblers, rankOfficialTeams } from "@/lib/game-engine";
+import { playUiSnap } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { Player, Team, TRACK_MAP } from "@/types/game";
 
-export function LeaderboardTabs({
+export const LeaderboardTabs = React.memo(function LeaderboardTabs({
   teams,
   players,
   currentPlayerId,
@@ -35,7 +36,13 @@ export function LeaderboardTabs({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <Tabs value={tab} onValueChange={setTab}>
+        <Tabs
+          value={tab}
+          onValueChange={(nextTab) => {
+            playUiSnap();
+            setTab(nextTab);
+          }}
+        >
           <TabsList>
             <TabsTrigger value="official">
               คะแนนกรรมการ (Top 15)
@@ -85,6 +92,8 @@ export function LeaderboardTabs({
                         <img
                           src={track.logo}
                           alt={track.name}
+                          loading="lazy"
+                          decoding="async"
                           className="h-7 w-7 rounded-md border border-[#0b0d14] object-cover shrink-0"
                         />
                         <div className="min-w-0">
@@ -147,6 +156,8 @@ export function LeaderboardTabs({
                       <img
                         src={avatarSrc}
                         alt={p.nickname}
+                        loading="lazy"
+                        decoding="async"
                         className="h-8 w-8 object-contain shrink-0"
                       />
                       <div className="min-w-0">
@@ -180,4 +191,4 @@ export function LeaderboardTabs({
       </CardContent>
     </Card>
   );
-}
+});

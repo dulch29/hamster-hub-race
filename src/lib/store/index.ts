@@ -55,8 +55,14 @@ export function useGameStore() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setPlayerIdState(window.localStorage.getItem(PLAYER_SESSION_KEY));
+      try {
+        setPlayerIdState(window.localStorage.getItem(PLAYER_SESSION_KEY));
+      } catch {
+        // Ignore restricted storage access
+      }
     }
+
+    const cheerTimers = new Set<ReturnType<typeof setTimeout>>();
 
     const unsub = store.subscribe(
       (nextSnap) => {
@@ -87,9 +93,11 @@ export function useGameStore() {
       },
       (cheer) => {
         setCheers((prev) => [...prev.slice(-24), cheer]);
-        setTimeout(() => {
+        const timer = setTimeout(() => {
+          cheerTimers.delete(timer);
           setCheers((prev) => prev.filter((c) => c.id !== cheer.id));
         }, 2000);
+        cheerTimers.add(timer);
       },
       (crowd) => {
         setCrowdMap((prev) => ({
@@ -102,7 +110,13 @@ export function useGameStore() {
       }
     );
 
-    return unsub;
+    return () => {
+      unsub();
+      for (const timer of cheerTimers) {
+        clearTimeout(timer);
+      }
+      cheerTimers.clear();
+    };
   }, [store]);
 
   const setPlayerId = useCallback((id: string | null) => {

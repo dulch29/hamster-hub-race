@@ -14,7 +14,7 @@ import {
   formatPatSummaryText,
 } from "@/lib/game-engine";
 import { useGameStore } from "@/lib/store";
-import { TRACKS, TRACK_MAP, TrackId } from "@/types/game";
+import { TRACKS, TRACK_MAP, Team, TrackId } from "@/types/game";
 
 const ADMIN_PIN = process.env.NEXT_PUBLIC_ADMIN_PIN || "1234";
 const PIN_SESSION_KEY = "hamsterhub_admin_unlocked";
@@ -22,6 +22,9 @@ const PIN_SESSION_KEY = "hamsterhub_admin_unlocked";
 export default function AdminPage() {
   const { store, snapshot, countdownSecondsLeft, activeRounds } = useGameStore();
   const lockTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const statusTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
 
   const [unlocked, setUnlocked] = React.useState(false);
   const [pinInput, setPinInput] = React.useState("");
@@ -34,12 +37,19 @@ export default function AdminPage() {
   const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (
-      typeof window !== "undefined" &&
-      window.sessionStorage.getItem(PIN_SESSION_KEY) === "1"
-    ) {
-      setUnlocked(true);
+    if (typeof window !== "undefined") {
+      try {
+        if (window.sessionStorage.getItem(PIN_SESSION_KEY) === "1") {
+          setUnlocked(true);
+        }
+      } catch {
+        // Ignore restricted sessionStorage access
+      }
     }
+    return () => {
+      if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+    };
   }, []);
 
   React.useEffect(() => {
@@ -54,17 +64,25 @@ export default function AdminPage() {
     });
   }, [activeRounds]);
 
-  const flashStatus = (msg: string) => {
+  const flashStatus = React.useCallback((msg: string) => {
     setStatusMsg(msg);
-    setTimeout(() => setStatusMsg(null), 3500);
-  };
+    if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+    statusTimerRef.current = setTimeout(() => {
+      statusTimerRef.current = null;
+      setStatusMsg(null);
+    }, 3500);
+  }, []);
 
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
     if (pinInput.trim() === ADMIN_PIN) {
       setUnlocked(true);
       setPinError(null);
-      window.sessionStorage.setItem(PIN_SESSION_KEY, "1");
+      try {
+        window.sessionStorage.setItem(PIN_SESSION_KEY, "1");
+      } catch {
+        // Ignore restricted sessionStorage access
+      }
     } else {
       setPinError("รหัส PIN ไม่ถูกต้อง (ค่าเริ่มต้น: 1234)");
     }
@@ -128,6 +146,16 @@ export default function AdminPage() {
     flashStatus("คัดลอกสรุป Top 15 ลง Clipboard แล้ว");
   };
 
+  const teamSets = React.useMemo(
+    () => buildTeamSets(snapshot.teams),
+    [snapshot.teams]
+  );
+  const teamById = React.useMemo(() => {
+    const map = new Map<string, Team>();
+    for (const t of snapshot.teams) map.set(t.id, t);
+    return map;
+  }, [snapshot.teams]);
+
   if (!unlocked) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -167,7 +195,6 @@ export default function AdminPage() {
     );
   }
 
-  const teamSets = buildTeamSets(snapshot.teams);
   const openRoundIds = activeRounds
     .filter((r) => r.status === "open")
     .map((r) => r.id);
@@ -243,6 +270,7 @@ export default function AdminPage() {
                               store.broadcastLockCountdown(setKey, 10);
                               if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
                               lockTimerRef.current = setTimeout(() => {
+                                lockTimerRef.current = null;
                                 store.lockSet(openRoundIds);
                               }, 10000);
                               flashStatus("เริ่มนับถอยหลัง 10 วิ ปิดรับแทงทั้ง Set!");
@@ -261,7 +289,7 @@ export default function AdminPage() {
                   {/* 4-Track Score Entry Rows */}
                   <div className="flex flex-col gap-2">
                     {activeRounds.map((round) => {
-                      const team = snapshot.teams.find((t) => t.id === round.teamId);
+                      const team = teamById.get(round.teamId);
                       if (!team) return null;
                       const track = TRACK_MAP[team.trackId];
                       const scoreVal = scoresByRound[round.id] ?? 85;
