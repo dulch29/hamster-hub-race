@@ -1,0 +1,388 @@
+"use client";
+
+import {
+  calculateTrackBonusEligibility,
+  evaluateBet,
+  INITIAL_COINS,
+  rollBailoutReward,
+  TRACK_BONUS_COINS,
+} from "@/lib/game-engine";
+import {
+  Bet,
+  CheerEvent,
+  CheerKind,
+  CrowdState,
+  GameSnapshot,
+  Player,
+  Round,
+  Team,
+  TrackId,
+} from "@/types/game";
+import {
+  CheerListener,
+  createEmptySnapshot,
+  CrowdListener,
+  GameStore,
+  SAMPLE_TEAMS,
+  StoreListener,
+  uid,
+} from "./types";
+
+const STORAGE_KEY = "hamsterhub_live_snapshot_v1";
+const CHANNEL_NAME = "hamsterhub-live-v1";
+
+type BroadcastPayload =
+  | { type: "SNAPSHOT_UPDATED"; snapshot: GameSnapshot }
+  | { type: "CHEER"; cheer: CheerEvent }
+  | { type: "CROWD"; crowd: CrowdState };
+
+export class LocalGameStore implements GameStore {
+  readonly mode = "local" as const;
+  private listeners = new Set<StoreListener>();
+  private cheerListeners = new Set<CheerListener>();
+  private crowdListeners = new Set<CrowdListener>();
+  private channel: BroadcastChannel | null = null;
+  private revealTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  constructor() {
+    if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+      this.channel = new BroadcastChannel(CHANNEL_NAME);
+      this.channel.onmessage = (event: MessageEvent<BroadcastPayload>) => {
+        const data = event.data;
+        if (!data) return;
+        if (data.type === "SNAPSHOT_UPDATED") {
+          this.emitSnapshot(data.snapshot);
+        } else if (data.type === "CHEER") {
+          this.emitCheer(data.cheer);
+        } else if (data.type === "CROWD") {
+          this.emitCrowd(data.crowd);
+        }
+      };
+
+      window.addEventListener("storage", (e) => {
+        if (e.key === STORAGE_KEY && e.newValue) {
+          try {
+            const parsed = JSON.parse(e.newValue) as GameSnapshot;
+            this.emitSnapshot(parsed);
+          } catch {
+            // ignore malformed storage
+          }
+        }
+      });
+    }
+  }
+
+  private readSnapshot(): GameSnapshot {
+    if (typeof window === "undefined") return createEmptySnapshot();
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createEmptySnapshot();
+      return JSON.parse(raw) as GameSnapshot;
+    } catch {
+      return createEmptySnapshot();
+    }
+  }
+
+  private writeSnapshot(snapshot: GameSnapshot): void {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    this.channel?.postMessage({ type: "SNAPSHOT_UPDATED", snapshot });
+    this.emitSnapshot(snapshot);
+  }
+
+  private emitSnapshot(snapshot: GameSnapshot): void {
+    for (const listener of this.listeners) {
+      listener(snapshot);
+    }
+  }
+
+  private emitCheer(cheer: CheerEvent): void {
+    for (const listener of this.cheerListeners) {
+      listener(cheer);
+    }
+  }
+
+  private emitCrowd(crowd: CrowdState): void {
+    for (const listener of this.crowdListeners) {
+      listener(crowd);
+    }
+  }
+
+  async getSnapshot(): Promise<GameSnapshot> {
+    return this.readSnapshot();
+  }
+
+  subscribe(
+    listener: StoreListener,
+    onCheer?: CheerListener,
+    onCrowd?: CrowdListener
+  ): () => void {
+    this.listeners.add(listener);
+    if (onCheer) this.cheerListeners.add(onCheer);
+    if (onCrowd) this.crowdListeners.add(onCrowd);
+    listener(this.readSnapshot());
+
+    return () => {
+      this.listeners.delete(listener);
+      if (onCheer) this.cheerListeners.delete(onCheer);
+      if (onCrowd) this.crowdListeners.delete(onCrowd);
+    };
+  }
+
+  async joinPlayer(nickname: string, trackId: TrackId): Promise<string> {
+    const clean = nickname.trim().slice(0, 24);
+    if (!clean) throw new Error("กรุณาใส่ชื่อเล่นก่อนเข้าเล่น");
+
+    const snap = this.readSnapshot();
+    const player: Player = {
+      id: uid("ply"),
+      nickname: clean,
+      trackId,
+      avatarIndex: Math.floor(Math.random() * 8) + 1,
+      coins: INITIAL_COINS,
+      streak: 0,
+      bestStreak: 0,
+      lastBailoutRoundId: null,
+      createdAt: new Date().toISOString(),
+    };
+    snap.players.push(player);
+    this.writeSnapshot(snap);
+    return player.id;
+  }
+
+  async placeBet(
+    roundId: string,
+    playerId: string,
+    predictedScore: number,
+    wager: number
+  ): Promise<void> {
+    const snap = this.readSnapshot();
+    const round = snap.rounds.find((r) => r.id === roundId);
+    if (!round || round.status !== "open") {
+      throw new Error("รอบนี้ปิดรับแทงแล้ว");
+    }
+
+    const player = snap.players.find((p) => p.id === playerId);
+    if (!player) throw new Error("ไม่พบข้อมูลผู้เล่น");
+
+    const existing = snap.bets.find(
+      (b) => b.roundId === roundId && b.playerId === playerId
+    );
+    if (existing) throw new Error("คุณแทงรอบนี้ไปแล้ว");
+
+    const safeWager = Math.floor(wager);
+    if (safeWager <= 0 || safeWager > player.coins) {
+      throw new Error("จำนวน Coin ไม่ถูกต้อง");
+    }
+
+    const safeScore = Math.max(1, Math.min(100, Math.round(predictedScore)));
+    player.coins -= safeWager;
+
+    const bet: Bet = {
+      id: uid("bet"),
+      roundId,
+      playerId,
+      predictedScore: safeScore,
+      wager: safeWager,
+      payout: null,
+      tier: null,
+      createdAt: new Date().toISOString(),
+    };
+
+    snap.bets.push(bet);
+    this.writeSnapshot(snap);
+  }
+
+  async claimBailout(
+    playerId: string,
+    roundId: string | null
+  ): Promise<{ coins: number; caption: string }> {
+    const snap = this.readSnapshot();
+    const player = snap.players.find((p) => p.id === playerId);
+    if (!player) throw new Error("ไม่พบข้อมูลผู้เล่น");
+    if (player.coins > 0) throw new Error("Coin ยังไม่หมด!");
+
+    const guardKey = roundId ?? "free";
+    if (player.lastBailoutRoundId === guardKey) {
+      throw new Error("รอบนี้ขอค่าขนมไปแล้ว รอรอบหน้านะ!");
+    }
+
+    const reward = rollBailoutReward();
+    player.coins += reward.coins;
+    player.lastBailoutRoundId = guardKey;
+    this.writeSnapshot(snap);
+    return reward;
+  }
+
+  async sendCheer(
+    trackId: TrackId,
+    nickname: string,
+    kind: CheerKind
+  ): Promise<void> {
+    const cheer: CheerEvent = {
+      id: uid("chr"),
+      trackId,
+      nickname,
+      kind,
+      timestamp: Date.now(),
+    };
+    this.channel?.postMessage({ type: "CHEER", cheer });
+    this.emitCheer(cheer);
+  }
+
+  broadcastCrowdMove(state: CrowdState): void {
+    this.channel?.postMessage({ type: "CROWD", crowd: state });
+    this.emitCrowd(state);
+  }
+
+  async addTeam(name: string, trackId: TrackId): Promise<void> {
+    const clean = name.trim();
+    if (!clean) return;
+    const snap = this.readSnapshot();
+    const team: Team = {
+      id: uid("tm"),
+      name: clean,
+      trackId,
+      judgeScore: null,
+      orderIndex: snap.teams.length,
+    };
+    snap.teams.push(team);
+    this.writeSnapshot(snap);
+  }
+
+  async bulkAddTeams(
+    entries: Array<{ name: string; trackId: TrackId }>
+  ): Promise<void> {
+    const snap = this.readSnapshot();
+    let idx = snap.teams.length;
+    for (const entry of entries) {
+      const clean = entry.name.trim();
+      if (!clean) continue;
+      snap.teams.push({
+        id: uid("tm"),
+        name: clean,
+        trackId: entry.trackId,
+        judgeScore: null,
+        orderIndex: idx++,
+      });
+    }
+    this.writeSnapshot(snap);
+  }
+
+  async loadSampleTeams(): Promise<void> {
+    await this.bulkAddTeams(SAMPLE_TEAMS);
+  }
+
+  async openRound(teamId: string): Promise<void> {
+    const snap = this.readSnapshot();
+    const team = snap.teams.find((t) => t.id === teamId);
+    if (!team) throw new Error("ไม่พบทีมที่เลือก");
+
+    // Close any previously open/locked round safely
+    for (const r of snap.rounds) {
+      if (r.status === "open" || r.status === "locked") {
+        r.status = "idle";
+      }
+    }
+
+    const round: Round = {
+      id: uid("rnd"),
+      teamId,
+      status: "open",
+      actualScore: null,
+      openedAt: new Date().toISOString(),
+      settledAt: null,
+      trackBonusAwarded: false,
+    };
+
+    snap.rounds.push(round);
+    snap.activeRoundId = round.id;
+    this.writeSnapshot(snap);
+  }
+
+  async lockRound(roundId: string): Promise<void> {
+    const snap = this.readSnapshot();
+    const round = snap.rounds.find((r) => r.id === roundId);
+    if (!round) return;
+    round.status = "locked";
+    this.writeSnapshot(snap);
+  }
+
+  async revealAndSettleRound(
+    roundId: string,
+    judgeScore: number
+  ): Promise<void> {
+    const safeScore = Math.max(1, Math.min(100, Math.round(judgeScore)));
+    const snap = this.readSnapshot();
+    const round = snap.rounds.find((r) => r.id === roundId);
+    if (!round) throw new Error("ไม่พบรอบนี้");
+
+    // Step 1: Enter revealing state so all clients play the 2.5s slot-roll animation
+    round.status = "revealing";
+    round.actualScore = safeScore;
+    this.writeSnapshot(snap);
+
+    const existingTimer = this.revealTimers.get(roundId);
+    if (existingTimer) clearTimeout(existingTimer);
+
+    const timer = setTimeout(() => {
+      this.settleRoundNow(roundId, safeScore);
+      this.revealTimers.delete(roundId);
+    }, 2500);
+
+    this.revealTimers.set(roundId, timer);
+  }
+
+  private settleRoundNow(roundId: string, safeScore: number): void {
+    const snap = this.readSnapshot();
+    const round = snap.rounds.find((r) => r.id === roundId);
+    if (!round || round.status === "settled") return;
+
+    const team = snap.teams.find((t) => t.id === round.teamId);
+    if (team) {
+      team.judgeScore = safeScore;
+    }
+
+    const roundBets = snap.bets.filter((b) => b.roundId === roundId);
+    for (const bet of roundBets) {
+      const player = snap.players.find((p) => p.id === bet.playerId);
+      if (!player) continue;
+
+      const evalResult = evaluateBet(
+        bet.predictedScore,
+        safeScore,
+        bet.wager,
+        player.streak
+      );
+
+      bet.tier = evalResult.tier;
+      bet.payout = evalResult.payout;
+      player.coins += evalResult.payout;
+      player.streak = evalResult.nextStreak;
+      player.bestStreak = Math.max(player.bestStreak, player.streak);
+    }
+
+    // Track Bonus: +15 Coins to everyone in the presenting team's track
+    const grantTrackBonus = calculateTrackBonusEligibility(roundBets, safeScore);
+    if (grantTrackBonus && team) {
+      for (const player of snap.players) {
+        if (player.trackId === team.trackId) {
+          player.coins += TRACK_BONUS_COINS;
+        }
+      }
+      round.trackBonusAwarded = true;
+    }
+
+    round.status = "settled";
+    round.settledAt = new Date().toISOString();
+    this.writeSnapshot(snap);
+  }
+
+  async resetEvent(): Promise<void> {
+    for (const timer of this.revealTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.revealTimers.clear();
+    this.writeSnapshot(createEmptySnapshot());
+  }
+}
