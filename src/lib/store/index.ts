@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheerEvent, CrowdState, GameSnapshot } from "@/types/game";
+import { CheerEvent, CountdownEvent, CrowdState, GameSnapshot } from "@/types/game";
 import { LocalGameStore } from "./local-store";
 import { SupabaseGameStore } from "./supabase-store";
 import { createEmptySnapshot, GameStore } from "./types";
@@ -39,6 +39,10 @@ export function useGameStore() {
   );
   const [cheers, setCheers] = useState<CheerEvent[]>([]);
   const [crowdMap, setCrowdMap] = useState<Record<string, CrowdState>>({});
+  const [countdown, setCountdown] = useState<CountdownEvent | null>(null);
+  const [countdownSecondsLeft, setCountdownSecondsLeft] = useState<number | null>(
+    null
+  );
   const [playerId, setPlayerIdState] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -52,7 +56,6 @@ export function useGameStore() {
         setSnapshot(nextSnap);
         setReady(true);
 
-        // Seed any joined players who haven't moved yet with deterministic crowd spots
         setCrowdMap((prev) => {
           const next = { ...prev };
           for (const p of nextSnap.players) {
@@ -68,6 +71,8 @@ export function useGameStore() {
                 facing: "right",
                 updatedAt: new Date(p.createdAt).getTime() || Date.now(),
               };
+            } else if (next[p.id].nickname !== p.nickname) {
+              next[p.id] = { ...next[p.id], nickname: p.nickname };
             }
           }
           return next;
@@ -84,6 +89,9 @@ export function useGameStore() {
           ...prev,
           [crowd.playerId]: crowd,
         }));
+      },
+      (cd) => {
+        setCountdown(cd);
       }
     );
 
@@ -133,12 +141,40 @@ export function useGameStore() {
     [snapshot.teams, activeRound]
   );
 
+  // Tick live countdown seconds left when activeRound is open
+  useEffect(() => {
+    if (
+      !countdown ||
+      !activeRound ||
+      activeRound.id !== countdown.roundId ||
+      activeRound.status !== "open"
+    ) {
+      setCountdownSecondsLeft(null);
+      return;
+    }
+
+    const update = () => {
+      const msLeft = countdown.endsAt - Date.now();
+      if (msLeft <= 0) {
+        setCountdownSecondsLeft(null);
+        setCountdown(null);
+      } else {
+        setCountdownSecondsLeft(Math.ceil(msLeft / 1000));
+      }
+    };
+
+    update();
+    const id = setInterval(update, 250);
+    return () => clearInterval(id);
+  }, [countdown, activeRound]);
+
   return {
     store,
     snapshot,
     cheers,
     crowdMap,
     broadcastCrowd,
+    countdownSecondsLeft,
     ready,
     playerId,
     setPlayerId,

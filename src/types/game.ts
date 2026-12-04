@@ -128,6 +128,11 @@ export interface CheerEvent {
   timestamp: number;
 }
 
+export interface CountdownEvent {
+  roundId: string;
+  endsAt: number;
+}
+
 export interface GameSnapshot {
   teams: Team[];
   players: Player[];

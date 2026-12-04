@@ -11,6 +11,7 @@ import {
   Bet,
   CheerEvent,
   CheerKind,
+  CountdownEvent,
   CrowdState,
   GameSnapshot,
   Player,
@@ -20,6 +21,7 @@ import {
 } from "@/types/game";
 import {
   CheerListener,
+  CountdownListener,
   createEmptySnapshot,
   CrowdListener,
   GameStore,
@@ -34,13 +36,15 @@ const CHANNEL_NAME = "hamsterhub-live-v1";
 type BroadcastPayload =
   | { type: "SNAPSHOT_UPDATED"; snapshot: GameSnapshot }
   | { type: "CHEER"; cheer: CheerEvent }
-  | { type: "CROWD"; crowd: CrowdState };
+  | { type: "CROWD"; crowd: CrowdState }
+  | { type: "COUNTDOWN"; countdown: CountdownEvent };
 
 export class LocalGameStore implements GameStore {
   readonly mode = "local" as const;
   private listeners = new Set<StoreListener>();
   private cheerListeners = new Set<CheerListener>();
   private crowdListeners = new Set<CrowdListener>();
+  private countdownListeners = new Set<CountdownListener>();
   private channel: BroadcastChannel | null = null;
   private revealTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -56,6 +60,8 @@ export class LocalGameStore implements GameStore {
           this.emitCheer(data.cheer);
         } else if (data.type === "CROWD") {
           this.emitCrowd(data.crowd);
+        } else if (data.type === "COUNTDOWN") {
+          this.emitCountdown(data.countdown);
         }
       };
 
@@ -108,6 +114,12 @@ export class LocalGameStore implements GameStore {
     }
   }
 
+  private emitCountdown(countdown: CountdownEvent): void {
+    for (const listener of this.countdownListeners) {
+      listener(countdown);
+    }
+  }
+
   async getSnapshot(): Promise<GameSnapshot> {
     return this.readSnapshot();
   }
@@ -115,17 +127,20 @@ export class LocalGameStore implements GameStore {
   subscribe(
     listener: StoreListener,
     onCheer?: CheerListener,
-    onCrowd?: CrowdListener
+    onCrowd?: CrowdListener,
+    onCountdown?: CountdownListener
   ): () => void {
     this.listeners.add(listener);
     if (onCheer) this.cheerListeners.add(onCheer);
     if (onCrowd) this.crowdListeners.add(onCrowd);
+    if (onCountdown) this.countdownListeners.add(onCountdown);
     listener(this.readSnapshot());
 
     return () => {
       this.listeners.delete(listener);
       if (onCheer) this.cheerListeners.delete(onCheer);
       if (onCrowd) this.crowdListeners.delete(onCrowd);
+      if (onCountdown) this.countdownListeners.delete(onCountdown);
     };
   }
 
@@ -148,6 +163,16 @@ export class LocalGameStore implements GameStore {
     snap.players.push(player);
     this.writeSnapshot(snap);
     return player.id;
+  }
+
+  async updateNickname(playerId: string, nickname: string): Promise<void> {
+    const clean = nickname.trim().slice(0, 24);
+    if (!clean) throw new Error("กรุณาใส่ชื่อเล่น");
+    const snap = this.readSnapshot();
+    const player = snap.players.find((p) => p.id === playerId);
+    if (!player) throw new Error("ไม่พบข้อมูลผู้เล่น");
+    player.nickname = clean;
+    this.writeSnapshot(snap);
   }
 
   async placeBet(
@@ -233,6 +258,15 @@ export class LocalGameStore implements GameStore {
   broadcastCrowdMove(state: CrowdState): void {
     this.channel?.postMessage({ type: "CROWD", crowd: state });
     this.emitCrowd(state);
+  }
+
+  broadcastLockCountdown(roundId: string, seconds: number): void {
+    const countdown: CountdownEvent = {
+      roundId,
+      endsAt: Date.now() + seconds * 1000,
+    };
+    this.channel?.postMessage({ type: "COUNTDOWN", countdown });
+    this.emitCountdown(countdown);
   }
 
   async addTeam(name: string, trackId: TrackId): Promise<void> {

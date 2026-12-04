@@ -24,6 +24,7 @@ export default function PlayerPage() {
     cheers,
     crowdMap,
     broadcastCrowd,
+    countdownSecondsLeft,
     ready,
     setPlayerId,
     currentPlayer,
@@ -142,6 +143,7 @@ export default function PlayerPage() {
             activeTeam={activeTeam}
             existingBet={existingBet}
             hypeLevel={hypeLevel}
+            countdownSecondsLeft={countdownSecondsLeft}
             onPlaceBet={handlePlaceBet}
             onCheer={handleCheer}
             onOpenBailout={() => setBailoutOpen(true)}

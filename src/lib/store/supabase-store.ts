@@ -2,16 +2,14 @@
 
 import { createClient, RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import {
-  calculateTrackBonusEligibility,
-  evaluateBet,
   INITIAL_COINS,
   rollBailoutReward,
-  TRACK_BONUS_COINS,
 } from "@/lib/game-engine";
 import {
   Bet,
   CheerEvent,
   CheerKind,
+  CountdownEvent,
   CrowdState,
   GameSnapshot,
   Player,
@@ -21,6 +19,7 @@ import {
 } from "@/types/game";
 import {
   CheerListener,
+  CountdownListener,
   CrowdListener,
   GameStore,
   SAMPLE_TEAMS,
@@ -75,6 +74,7 @@ export class SupabaseGameStore implements GameStore {
   private listeners = new Set<StoreListener>();
   private cheerListeners = new Set<CheerListener>();
   private crowdListeners = new Set<CrowdListener>();
+  private countdownListeners = new Set<CountdownListener>();
   private channel: RealtimeChannel | null = null;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -148,17 +148,19 @@ export class SupabaseGameStore implements GameStore {
     this.debounceTimer = setTimeout(async () => {
       const snap = await this.getSnapshot();
       for (const l of this.listeners) l(snap);
-    }, 80);
+    }, 700);
   }
 
   subscribe(
     listener: StoreListener,
     onCheer?: CheerListener,
-    onCrowd?: CrowdListener
+    onCrowd?: CrowdListener,
+    onCountdown?: CountdownListener
   ): () => void {
     this.listeners.add(listener);
     if (onCheer) this.cheerListeners.add(onCheer);
     if (onCrowd) this.crowdListeners.add(onCrowd);
+    if (onCountdown) this.countdownListeners.add(onCountdown);
 
     this.getSnapshot().then(listener);
 
@@ -193,6 +195,10 @@ export class SupabaseGameStore implements GameStore {
           const crowd = payload as CrowdState;
           for (const cr of this.crowdListeners) cr(crowd);
         })
+        .on("broadcast", { event: "countdown" }, ({ payload }) => {
+          const countdown = payload as CountdownEvent;
+          for (const cd of this.countdownListeners) cd(countdown);
+        })
         .subscribe();
     }
 
@@ -200,6 +206,7 @@ export class SupabaseGameStore implements GameStore {
       this.listeners.delete(listener);
       if (onCheer) this.cheerListeners.delete(onCheer);
       if (onCrowd) this.crowdListeners.delete(onCrowd);
+      if (onCountdown) this.countdownListeners.delete(onCountdown);
       if (this.listeners.size === 0 && this.channel) {
         this.client.removeChannel(this.channel);
         this.channel = null;
@@ -223,6 +230,17 @@ export class SupabaseGameStore implements GameStore {
     if (error) throw new Error(error.message);
     this.scheduleRefresh();
     return id;
+  }
+
+  async updateNickname(playerId: string, nickname: string): Promise<void> {
+    const clean = nickname.trim().slice(0, 24);
+    if (!clean) throw new Error("กรุณาใส่ชื่อเล่น");
+    const { error } = await this.client
+      .from("players")
+      .update({ nickname: clean })
+      .eq("id", playerId);
+    if (error) throw new Error(error.message);
+    this.scheduleRefresh();
   }
 
   async placeBet(
@@ -319,6 +337,19 @@ export class SupabaseGameStore implements GameStore {
     });
   }
 
+  broadcastLockCountdown(roundId: string, seconds: number): void {
+    const countdown: CountdownEvent = {
+      roundId,
+      endsAt: Date.now() + seconds * 1000,
+    };
+    for (const cd of this.countdownListeners) cd(countdown);
+    this.channel?.send({
+      type: "broadcast",
+      event: "countdown",
+      payload: countdown,
+    });
+  }
+
   async addTeam(name: string, trackId: TrackId): Promise<void> {
     const clean = name.trim();
     if (!clean) return;
@@ -393,63 +424,10 @@ export class SupabaseGameStore implements GameStore {
     this.scheduleRefresh();
 
     setTimeout(async () => {
-      const snap = await this.getSnapshot();
-      const round = snap.rounds.find((r) => r.id === roundId);
-      if (!round || round.status === "settled") return;
-
-      const team = snap.teams.find((t) => t.id === round.teamId);
-      if (team) {
-        await this.client
-          .from("teams")
-          .update({ judge_score: safeScore })
-          .eq("id", team.id);
-      }
-
-      const roundBets = snap.bets.filter((b) => b.roundId === roundId);
-      for (const bet of roundBets) {
-        const player = snap.players.find((p) => p.id === bet.playerId);
-        if (!player) continue;
-        const evalRes = evaluateBet(
-          bet.predictedScore,
-          safeScore,
-          bet.wager,
-          player.streak
-        );
-        await this.client
-          .from("bets")
-          .update({ tier: evalRes.tier, payout: evalRes.payout })
-          .eq("id", bet.id);
-
-        await this.client
-          .from("players")
-          .update({
-            coins: player.coins + evalRes.payout,
-            streak: evalRes.nextStreak,
-            best_streak: Math.max(player.bestStreak, evalRes.nextStreak),
-          })
-          .eq("id", player.id);
-      }
-
-      const grantBonus = calculateTrackBonusEligibility(roundBets, safeScore);
-      if (grantBonus && team) {
-        const trackPlayers = snap.players.filter((p) => p.trackId === team.trackId);
-        for (const tp of trackPlayers) {
-          await this.client
-            .from("players")
-            .update({ coins: tp.coins + TRACK_BONUS_COINS })
-            .eq("id", tp.id);
-        }
-      }
-
-      await this.client
-        .from("rounds")
-        .update({
-          status: "settled",
-          settled_at: new Date().toISOString(),
-          track_bonus_awarded: grantBonus,
-        })
-        .eq("id", roundId);
-
+      await this.client.rpc("settle_round", {
+        p_round_id: roundId,
+        p_judge_score: safeScore,
+      });
       this.scheduleRefresh();
     }, 2500);
   }

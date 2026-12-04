@@ -1,8 +1,9 @@
-import { CheerEvent, CheerKind, CrowdState, GameSnapshot, TrackId } from "@/types/game";
+import { CheerEvent, CheerKind, CountdownEvent, CrowdState, GameSnapshot, TrackId } from "@/types/game";
 
 export type StoreListener = (snapshot: GameSnapshot) => void;
 export type CheerListener = (cheer: CheerEvent) => void;
 export type CrowdListener = (crowd: CrowdState) => void;
+export type CountdownListener = (countdown: CountdownEvent) => void;
 
 export interface GameStore {
   readonly mode: "local" | "supabase";
@@ -10,10 +11,12 @@ export interface GameStore {
   subscribe(
     listener: StoreListener,
     onCheer?: CheerListener,
-    onCrowd?: CrowdListener
+    onCrowd?: CrowdListener,
+    onCountdown?: CountdownListener
   ): () => void;
 
   joinPlayer(nickname: string, trackId: TrackId): Promise<string>;
+  updateNickname(playerId: string, nickname: string): Promise<void>;
   placeBet(
     roundId: string,
     playerId: string,
@@ -23,6 +26,7 @@ export interface GameStore {
   claimBailout(playerId: string, roundId: string | null): Promise<{ coins: number; caption: string }>;
   sendCheer(trackId: TrackId, nickname: string, kind: CheerKind): Promise<void>;
   broadcastCrowdMove(state: CrowdState): void;
+  broadcastLockCountdown(roundId: string, seconds: number): void;
 
   // Admin actions
   addTeam(name: string, trackId: TrackId): Promise<void>;

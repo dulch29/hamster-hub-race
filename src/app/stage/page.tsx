@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import { Flame, Trophy, Users, Volume2, VolumeX } from "lucide-react";
+import { Flame, Timer, Trophy, Users, Volume2, VolumeX } from "lucide-react";
 import { LeaderboardTabs } from "@/components/leaderboard/LeaderboardTabs";
 import { CrowdPromenade } from "@/components/race/CrowdPromenade";
 import { HamsterRaceTrack } from "@/components/race/HamsterRaceTrack";
@@ -12,14 +12,21 @@ import { TensionRevealOverlay } from "@/components/race/TensionRevealOverlay";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { calculateTrackPositions, rankGamblers } from "@/lib/game-engine";
+import { playTickSound } from "@/lib/sound";
 import { useGameStore } from "@/lib/store";
 import { TRACK_MAP } from "@/types/game";
 
 export default function StagePage() {
-  const { snapshot, cheers, crowdMap, activeRound, activeTeam } = useGameStore();
+  const { snapshot, cheers, crowdMap, countdownSecondsLeft, activeRound, activeTeam } = useGameStore();
   const [soundEnabled, setSoundEnabled] = React.useState(true);
   const [showLeaderboard, setShowLeaderboard] = React.useState(false);
   const [joinUrl, setJoinUrl] = React.useState("https://hamsterhub.vercel.app");
+
+  React.useEffect(() => {
+    if (countdownSecondsLeft !== null && soundEnabled) {
+      playTickSound();
+    }
+  }, [countdownSecondsLeft, soundEnabled]);
 
   React.useEffect(() => {
     if (typeof window !== "undefined") {
@@ -69,6 +76,16 @@ export default function StagePage() {
               <Badge variant="outline" className="tabular-nums">
                 {roundBetCount} โพยรอบนี้
               </Badge>
+              {countdownSecondsLeft !== null && (
+                <Badge
+                  key={countdownSecondsLeft}
+                  variant="destructive"
+                  className="animate-combo-slam text-sm px-3 py-1 tabular-nums"
+                >
+                  <Timer className="h-3.5 w-3.5" />
+                  ปิดรับแทงใน {countdownSecondsLeft}s
+                </Badge>
+              )}
             </div>
           ) : (
             <Badge variant="outline">รอเปิดรอบถัดไป</Badge>

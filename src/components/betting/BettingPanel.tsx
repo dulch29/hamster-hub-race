@@ -55,6 +55,7 @@ export function BettingPanel({
   activeTeam,
   existingBet,
   hypeLevel = 0,
+  countdownSecondsLeft = null,
   onPlaceBet,
   onCheer,
   onOpenBailout,
@@ -64,6 +65,7 @@ export function BettingPanel({
   activeTeam: Team | null;
   existingBet: Bet | null;
   hypeLevel?: number;
+  countdownSecondsLeft?: number | null;
   onPlaceBet: (predictedScore: number, wager: number) => Promise<void>;
   onCheer: (kind: CheerKind) => Promise<void>;
   onOpenBailout: () => void;
@@ -242,24 +244,34 @@ export function BettingPanel({
         </div>
 
         {activeRound && (
-          <Badge
-            variant={
-              activeRound.status === "open"
-                ? "success"
-                : activeRound.status === "locked" ||
-                    activeRound.status === "revealing"
-                  ? "gold"
-                  : "default"
-            }
-          >
-            {activeRound.status === "open"
-              ? "เปิดรับแทง"
-              : activeRound.status === "locked"
-                ? "ปิดรับแทง"
-                : activeRound.status === "revealing"
-                  ? "กำลังเฉลย!"
-                  : "จบรอบแล้ว"}
-          </Badge>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {countdownSecondsLeft !== null && activeRound.status === "open" && (
+              <Badge
+                variant={countdownSecondsLeft <= 5 ? "destructive" : "gold"}
+                className="animate-combo-slam tabular-nums"
+              >
+                ปิดใน {countdownSecondsLeft}s
+              </Badge>
+            )}
+            <Badge
+              variant={
+                activeRound.status === "open"
+                  ? "success"
+                  : activeRound.status === "locked" ||
+                      activeRound.status === "revealing"
+                    ? "gold"
+                    : "default"
+              }
+            >
+              {activeRound.status === "open"
+                ? "เปิดรับแทง"
+                : activeRound.status === "locked"
+                  ? "ปิดรับแทง"
+                  : activeRound.status === "revealing"
+                    ? "กำลังเฉลย!"
+                    : "จบรอบแล้ว"}
+            </Badge>
+          </div>
         )}
       </CardHeader>
 

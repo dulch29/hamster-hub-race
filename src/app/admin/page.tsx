@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Copy, Download, Lock, Play, RotateCcw, Sparkles } from "lucide-react";
+import { Copy, Download, Lock, Play, RotateCcw, Sparkles, Timer } from "lucide-react";
 import { LeaderboardTabs } from "@/components/leaderboard/LeaderboardTabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,8 @@ const ADMIN_PIN = process.env.NEXT_PUBLIC_ADMIN_PIN || "1234";
 const PIN_SESSION_KEY = "hamsterhub_admin_unlocked";
 
 export default function AdminPage() {
-  const { store, snapshot, activeRound, activeTeam } = useGameStore();
+  const { store, snapshot, countdownSecondsLeft, activeRound, activeTeam } = useGameStore();
+  const lockTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [unlocked, setUnlocked] = React.useState(false);
   const [pinInput, setPinInput] = React.useState("");
@@ -216,13 +217,33 @@ export default function AdminPage() {
 
                   <div className="flex flex-wrap items-center gap-2">
                     {activeRound.status === "open" && (
-                      <Button
-                        variant="secondary"
-                        onClick={() => store.lockRound(activeRound.id)}
-                      >
-                        <Lock className="h-4 w-4" />
-                        ปิดรับแทง (Lock)
-                      </Button>
+                      <>
+                        <Button
+                          variant="secondary"
+                          onClick={() => store.lockRound(activeRound.id)}
+                        >
+                          <Lock className="h-4 w-4" />
+                          ปิดรับแทงทันที
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          disabled={countdownSecondsLeft !== null}
+                          onClick={() => {
+                            const roundId = activeRound.id;
+                            store.broadcastLockCountdown(roundId, 10);
+                            if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+                            lockTimerRef.current = setTimeout(() => {
+                              store.lockRound(roundId);
+                            }, 10000);
+                            flashStatus("เริ่มนับถอยหลัง 10 วินาที ปิดรับแทงแล้ว!");
+                          }}
+                        >
+                          <Timer className="h-4 w-4" />
+                          {countdownSecondsLeft !== null
+                            ? `กำลังปิดใน ${countdownSecondsLeft}s`
+                            : "ปิดรับแทงใน 10 วิ!"}
+                        </Button>
+                      </>
                     )}
 
                     {(activeRound.status === "open" ||
