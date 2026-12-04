@@ -8,7 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { formatPatExportCsv, formatPatSummaryText } from "@/lib/game-engine";
+import {
+  buildTeamSets,
+  formatPatExportCsv,
+  formatPatSummaryText,
+} from "@/lib/game-engine";
 import { useGameStore } from "@/lib/store";
 import { TRACKS, TRACK_MAP, TrackId } from "@/types/game";
 
@@ -16,7 +20,7 @@ const ADMIN_PIN = process.env.NEXT_PUBLIC_ADMIN_PIN || "1234";
 const PIN_SESSION_KEY = "hamsterhub_admin_unlocked";
 
 export default function AdminPage() {
-  const { store, snapshot, countdownSecondsLeft, activeRound, activeTeam } = useGameStore();
+  const { store, snapshot, countdownSecondsLeft, activeRounds } = useGameStore();
   const lockTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [unlocked, setUnlocked] = React.useState(false);
@@ -26,7 +30,7 @@ export default function AdminPage() {
   const [newTeamName, setNewTeamName] = React.useState("");
   const [newTeamTrack, setNewTeamTrack] = React.useState<TrackId>("unity_3d");
   const [bulkText, setBulkText] = React.useState("");
-  const [judgeScore, setJudgeScore] = React.useState<number>(85);
+  const [scoresByRound, setScoresByRound] = React.useState<Record<string, number>>({});
   const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -37,6 +41,18 @@ export default function AdminPage() {
       setUnlocked(true);
     }
   }, []);
+
+  React.useEffect(() => {
+    setScoresByRound((prev) => {
+      const next = { ...prev };
+      for (const r of activeRounds) {
+        if (next[r.id] === undefined) {
+          next[r.id] = r.actualScore ?? 85;
+        }
+      }
+      return next;
+    });
+  }, [activeRounds]);
 
   const flashStatus = (msg: string) => {
     setStatusMsg(msg);
@@ -128,7 +144,7 @@ export default function AdminPage() {
                 <Input
                   id="admin-pin"
                   type="password"
-                  placeholder="PIN (default: 1234)"
+                  placeholder="PIN"
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
                   autoFocus
@@ -151,7 +167,14 @@ export default function AdminPage() {
     );
   }
 
-  const unscoredTeams = snapshot.teams.filter((t) => t.judgeScore === null);
+  const teamSets = buildTeamSets(snapshot.teams);
+  const openRoundIds = activeRounds
+    .filter((r) => r.status === "open")
+    .map((r) => r.id);
+  const settleableRounds = activeRounds.filter(
+    (r) => r.status === "open" || r.status === "locked"
+  );
+  const currentSetNumber = activeRounds[0]?.setNumber ?? null;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -183,134 +206,229 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* Top Row: Live Round Control + Export for พี่ pat */}
+        {/* Top Row: Set-Based Control + Team Setup & Export */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <Card className="lg:col-span-7">
             <CardHeader>
-              <CardTitle>ควบคุมรอบการพรีเซนต์</CardTitle>
+              <CardTitle>ควบคุม Set การพรีเซนต์ (เปิดพร้อมกันทั้ง 4 สาย)</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              {activeRound && activeTeam ? (
+              {activeRounds.length > 0 ? (
                 <div className="rounded-md border border-border bg-background p-4 flex flex-col gap-4">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div>
-                      <div className="text-xs text-muted-foreground">ทีมปัจจุบัน</div>
-                      <div className="text-lg font-bold">
-                        {activeTeam.name}{" "}
-                        <span className="text-sm font-normal text-muted-foreground">
-                          ({TRACK_MAP[activeTeam.trackId].name})
-                        </span>
+                      <div className="text-xs text-muted-foreground">Set ที่กำลังแข่ง</div>
+                      <div className="text-lg font-black">
+                        SET #{currentSetNumber} ({activeRounds.length} สาย)
                       </div>
                     </div>
-                    <Badge
-                      variant={
-                        activeRound.status === "open"
-                          ? "success"
-                          : activeRound.status === "settled"
-                            ? "default"
-                            : "gold"
-                      }
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {openRoundIds.length > 0 && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => store.lockSet(openRoundIds)}
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                            ปิดรับแทงทั้ง Set
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={countdownSecondsLeft !== null}
+                            onClick={() => {
+                              const setKey = `set_${currentSetNumber}`;
+                              store.broadcastLockCountdown(setKey, 10);
+                              if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+                              lockTimerRef.current = setTimeout(() => {
+                                store.lockSet(openRoundIds);
+                              }, 10000);
+                              flashStatus("เริ่มนับถอยหลัง 10 วิ ปิดรับแทงทั้ง Set!");
+                            }}
+                          >
+                            <Timer className="h-3.5 w-3.5" />
+                            {countdownSecondsLeft !== null
+                              ? `ปิดใน ${countdownSecondsLeft}s`
+                              : "ปิดทั้ง Set ใน 10 วิ!"}
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 4-Track Score Entry Rows */}
+                  <div className="flex flex-col gap-2">
+                    {activeRounds.map((round) => {
+                      const team = snapshot.teams.find((t) => t.id === round.teamId);
+                      if (!team) return null;
+                      const track = TRACK_MAP[team.trackId];
+                      const scoreVal = scoresByRound[round.id] ?? 85;
+                      const canSettle =
+                        round.status === "open" || round.status === "locked";
+
+                      return (
+                        <div
+                          key={round.id}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 flex-wrap"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img
+                              src={track.logo}
+                              alt={track.name}
+                              className="h-7 w-7 rounded object-contain shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold truncate">
+                                {team.name}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground">
+                                {track.name}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <Badge
+                              variant={
+                                round.status === "open"
+                                  ? "success"
+                                  : round.status === "settled"
+                                    ? "default"
+                                    : "gold"
+                              }
+                            >
+                              {round.status}
+                            </Badge>
+
+                            {canSettle ? (
+                              <>
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  max={100}
+                                  value={scoreVal}
+                                  onChange={(e) =>
+                                    setScoresByRound((prev) => ({
+                                      ...prev,
+                                      [round.id]: Math.max(
+                                        1,
+                                        Math.min(100, Number(e.target.value) || 1)
+                                      ),
+                                    }))
+                                  }
+                                  className="w-20 h-8 text-center font-bold tabular-nums"
+                                  aria-label={`คะแนน ${team.name}`}
+                                />
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={async () => {
+                                    await store.revealAndSettleRound(
+                                      round.id,
+                                      scoreVal
+                                    );
+                                    flashStatus(`เฉลย ${team.name}: ${scoreVal} คะแนน`);
+                                  }}
+                                >
+                                  เฉลย
+                                </Button>
+                              </>
+                            ) : (
+                              <span className="font-black text-primary tabular-nums min-w-[3ch] text-right">
+                                {round.actualScore ?? "-"}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {settleableRounds.length > 0 && (
+                    <Button
+                      size="lg"
+                      className="w-full"
+                      onClick={async () => {
+                        const entries = settleableRounds.map((r) => ({
+                          roundId: r.id,
+                          judgeScore: scoresByRound[r.id] ?? 85,
+                        }));
+                        await store.revealAndSettleSet(entries);
+                        flashStatus(
+                          `กำลังเฉลยทั้ง ${entries.length} สายพร้อมกัน (2.5 วิ)!`
+                        );
+                      }}
                     >
-                      สถานะ: {activeRound.status}
-                    </Badge>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {activeRound.status === "open" && (
-                      <>
-                        <Button
-                          variant="secondary"
-                          onClick={() => store.lockRound(activeRound.id)}
-                        >
-                          <Lock className="h-4 w-4" />
-                          ปิดรับแทงทันที
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          disabled={countdownSecondsLeft !== null}
-                          onClick={() => {
-                            const roundId = activeRound.id;
-                            store.broadcastLockCountdown(roundId, 10);
-                            if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
-                            lockTimerRef.current = setTimeout(() => {
-                              store.lockRound(roundId);
-                            }, 10000);
-                            flashStatus("เริ่มนับถอยหลัง 10 วินาที ปิดรับแทงแล้ว!");
-                          }}
-                        >
-                          <Timer className="h-4 w-4" />
-                          {countdownSecondsLeft !== null
-                            ? `กำลังปิดใน ${countdownSecondsLeft}s`
-                            : "ปิดรับแทงใน 10 วิ!"}
-                        </Button>
-                      </>
-                    )}
-
-                    {(activeRound.status === "open" ||
-                      activeRound.status === "locked") && (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Input
-                          type="number"
-                          min={1}
-                          max={100}
-                          value={judgeScore}
-                          onChange={(e) =>
-                            setJudgeScore(
-                              Math.max(1, Math.min(100, Number(e.target.value) || 1))
-                            )
-                          }
-                          className="w-24 font-bold tabular-nums"
-                          aria-label="คะแนนกรรมการ"
-                        />
-                        <Button
-                          onClick={async () => {
-                            await store.revealAndSettleRound(
-                              activeRound.id,
-                              judgeScore
-                            );
-                            flashStatus(
-                              `ส่งคะแนน ${judgeScore} แล้ว! กำลังเล่น Tension Reveal 2.5 วิ`
-                            );
-                          }}
-                        >
-                          <Sparkles className="h-4 w-4" />
-                          เฉลยคะแนน & จ่าย Coin
-                        </Button>
-                      </div>
-                    )}
-                  </div>
+                      <Sparkles className="h-4 w-4" />
+                      เฉลยทั้ง {settleableRounds.length} สายพร้อมกัน & จ่าย Coin
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  ยังไม่มีรอบที่กำลังแข่ง — เลือกทีมด้านล่างเพื่อเปิดรับแทง
+                  ยังไม่มี Set ที่กำลังแข่ง — กด Start Set ด้านล่างเพื่อเปิดรับแทงพร้อมกันทั้ง 4 สาย
                 </p>
               )}
 
-              {/* Next Team Queue */}
+              {/* Set Queue */}
               <div className="flex flex-col gap-2">
                 <div className="text-sm font-medium">
-                  เปิดรอบทีมถัดไป ({unscoredTeams.length} ทีมรอพรีเซนต์)
+                  คิว Set ถัดไป ({teamSets.length} Set รอพรีเซนต์)
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
-                  {unscoredTeams.map((team) => (
-                    <Button
-                      key={team.id}
-                      variant="outline"
-                      className="justify-between h-auto py-2.5"
-                      onClick={async () => {
-                        await store.openRound(team.id);
-                        flashStatus(`เปิดรับแทงทีม ${team.name} แล้ว`);
-                      }}
-                    >
-                      <span className="truncate text-left">
-                        {team.name}{" "}
-                        <span className="text-xs text-muted-foreground">
-                          ({TRACK_MAP[team.trackId].code})
-                        </span>
-                      </span>
-                      <Play className="h-3.5 w-3.5 text-primary shrink-0" />
-                    </Button>
-                  ))}
+                <div className="flex flex-col gap-2.5 max-h-72 overflow-y-auto pr-1">
+                  {teamSets.map((setItem) => {
+                    const teamIds = TRACKS.map((t) => setItem.teams[t.id]?.id).filter(
+                      Boolean
+                    ) as string[];
+
+                    return (
+                      <div
+                        key={setItem.setNumber}
+                        className="rounded-lg border border-border bg-background p-3 flex flex-col gap-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-black text-primary">
+                            SET #{setItem.setNumber} ({teamIds.length}/4 สาย)
+                          </span>
+                          <Button
+                            size="sm"
+                            onClick={async () => {
+                              await store.openSet(teamIds, setItem.setNumber);
+                              flashStatus(
+                                `เปิดรับแทง SET #${setItem.setNumber} ทั้ง ${teamIds.length} สายแล้ว!`
+                              );
+                            }}
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                            Start Set #{setItem.setNumber}
+                          </Button>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {TRACKS.map((tr) => {
+                            const tm = setItem.teams[tr.id];
+                            return (
+                              <div
+                                key={tr.id}
+                                className="rounded border border-border bg-card px-2 py-1.5 flex items-center gap-1.5 min-w-0"
+                              >
+                                <img
+                                  src={tr.logo}
+                                  alt={tr.name}
+                                  className="h-5 w-5 rounded object-contain shrink-0"
+                                />
+                                <span className="text-xs font-semibold truncate">
+                                  {tm ? tm.name : "-"}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </CardContent>

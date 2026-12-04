@@ -9,32 +9,45 @@ import { Bet, Player, Round, Team, TRACK_MAP } from "@/types/game";
 import { HamsterSprite } from "./HamsterSprite";
 
 export function TensionRevealOverlay({
-  round,
-  team,
+  rounds,
+  teams,
   bets,
   players,
   currentPlayer,
   soundEnabled = false,
 }: {
-  round: Round | null;
-  team: Team | null;
+  rounds: Round[];
+  teams: Team[];
   bets: Bet[];
   players: Player[];
   currentPlayer: Player | null;
   soundEnabled?: boolean;
 }) {
   const [rollingScore, setRollingScore] = React.useState<number>(88);
-  const [dismissedRoundId, setDismissedRoundId] = React.useState<string | null>(
-    null
-  );
-  const prevStatusRef = React.useRef<string | null>(null);
+  const [dismissedKey, setDismissedKey] = React.useState<string | null>(null);
+  const hadRevealingRef = React.useRef<boolean>(false);
 
-  // Trigger slot-roll animation while round.status === 'revealing'
+  const revealableRounds = React.useMemo(() => {
+    const now = Date.now();
+    return rounds.filter((r) => {
+      if (r.status === "revealing") return true;
+      if (r.status === "settled" && r.settledAt) {
+        return now - new Date(r.settledAt).getTime() <= 10000;
+      }
+      return false;
+    });
+  }, [rounds]);
+
+  const isAnyRevealing = revealableRounds.some((r) => r.status === "revealing");
+  const isAllSettled =
+    revealableRounds.length > 0 &&
+    revealableRounds.every((r) => r.status === "settled");
+  const batchKey = revealableRounds.map((r) => `${r.id}:${r.status}`).join("|");
+
   React.useEffect(() => {
-    if (!round) return;
-
-    if (round.status === "revealing") {
-      setDismissedRoundId(null);
+    if (isAnyRevealing) {
+      hadRevealingRef.current = true;
+      setDismissedKey(null);
       const interval = setInterval(() => {
         setRollingScore(Math.floor(Math.random() * 41) + 58);
         if (soundEnabled) playTickSound();
@@ -42,143 +55,143 @@ export function TensionRevealOverlay({
       return () => clearInterval(interval);
     }
 
-    if (
-      round.status === "settled" &&
-      prevStatusRef.current === "revealing" &&
-      soundEnabled
-    ) {
-      playJackpotChime();
+    if (isAllSettled && hadRevealingRef.current) {
+      hadRevealingRef.current = false;
+      if (soundEnabled) playJackpotChime();
     }
+  }, [isAnyRevealing, isAllSettled, soundEnabled]);
 
-    prevStatusRef.current = round.status;
-  }, [round?.id, round?.status, soundEnabled]);
-
-  // Auto-dismiss settled overlay after 6 seconds so user isn't blocked
   React.useEffect(() => {
-    if (round?.status !== "settled") return;
+    if (!isAllSettled) return;
+    const settledIds = revealableRounds.map((r) => r.id).join(",");
     const timer = setTimeout(() => {
-      setDismissedRoundId(round.id);
-    }, 6500);
+      setDismissedKey(settledIds);
+    }, 7000);
     return () => clearTimeout(timer);
-  }, [round?.id, round?.status]);
+  }, [isAllSettled, revealableRounds]);
 
-  if (!round || !team) return null;
-  if (round.status !== "revealing" && round.status !== "settled") return null;
-  if (round.status === "settled" && dismissedRoundId === round.id) return null;
+  if (revealableRounds.length === 0) return null;
+  const settledIds = revealableRounds.map((r) => r.id).join(",");
+  if (isAllSettled && dismissedKey === settledIds) return null;
 
-  // Only show settled modal if it was just settled recently (within 10s)
-  if (round.status === "settled" && round.settledAt) {
-    const ageMs = Date.now() - new Date(round.settledAt).getTime();
-    if (ageMs > 10000) return null;
-  }
+  const roundIds = new Set(revealableRounds.map((r) => r.id));
+  const setBets = bets.filter((b) => roundIds.has(b.roundId));
+  const jackpotWinners = Array.from(
+    new Set(
+      setBets
+        .filter((b) => b.tier === "jackpot")
+        .map((b) => players.find((p) => p.id === b.playerId)?.nickname)
+        .filter(Boolean) as string[]
+    )
+  );
 
-  const isRevealing = round.status === "revealing";
-  const roundBets = bets.filter((b) => b.roundId === round.id);
-  const jackpotWinners = roundBets
-    .filter((b) => b.tier === "jackpot")
-    .map((b) => players.find((p) => p.id === b.playerId)?.nickname)
-    .filter(Boolean) as string[];
-
-  const myBet = currentPlayer
-    ? roundBets.find((b) => b.playerId === currentPlayer.id)
-    : undefined;
-
-  const track = TRACK_MAP[team.trackId];
+  const myBets = currentPlayer
+    ? setBets.filter((b) => b.playerId === currentPlayer.id)
+    : [];
+  const totalMyPayout = myBets.reduce((sum, b) => sum + (b.payout ?? 0), 0);
+  const totalMyWager = myBets.reduce((sum, b) => sum + b.wager, 0);
 
   return (
     <div
+      key={batchKey}
       role="dialog"
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85"
     >
-      <div className="relative w-full max-w-lg rounded-lg border border-primary/50 bg-card p-6 text-center animate-jackpot-pop">
-        {!isRevealing && (
+      <div className="relative w-full max-w-2xl rounded-xl border-2 border-primary bg-card p-6 text-center shadow-[6px_6px_0px_#0a0b0f] animate-jackpot-pop">
+        {!isAnyRevealing && (
           <Button
             variant="ghost"
             size="icon"
             aria-label="ปิดหน้าต่าง"
-            onClick={() => setDismissedRoundId(round.id)}
+            onClick={() => setDismissedKey(settledIds)}
             className="absolute right-3 top-3"
           >
             <X className="h-4 w-4" />
           </Button>
         )}
 
-        <div className="flex items-center justify-center gap-2 mb-3">
-          <img
-            src={track.logo}
-            alt={track.name}
-            className="h-6 w-6 rounded border border-[#0b0d14] object-cover"
-          />
-          <Badge variant="outline">{track.name}</Badge>
-          <span className="text-sm font-bold text-foreground">
-            {team.name}
-          </span>
+        <div className="zzz-chamfer inline-block bg-primary text-primary-foreground px-3 py-0.5 text-xs font-black italic uppercase mb-2">
+          {isAnyRevealing
+            ? `SET #${revealableRounds[0].setNumber} · กำลังเฉลยคะแนนกรรมการ`
+            : `SET #${revealableRounds[0].setNumber} · ผลคะแนนจากกรรมการ`}
         </div>
 
-        <div className="flex justify-center my-2">
-          <HamsterSprite
-            track={track}
-            pose={isRevealing ? "run" : "win"}
-            size="lg"
-            running={isRevealing}
-          />
-        </div>
+        <div
+          className={
+            revealableRounds.length > 1
+              ? "grid grid-cols-1 sm:grid-cols-2 gap-3 my-4"
+              : "my-4 max-w-sm mx-auto"
+          }
+        >
+          {revealableRounds.map((round, idx) => {
+            const team = teams.find((t) => t.id === round.teamId);
+            if (!team) return null;
+            const track = TRACK_MAP[team.trackId];
+            const revealing = round.status === "revealing";
+            const displayScore = revealing
+              ? ((rollingScore + idx * 7) % 41) + 58
+              : round.actualScore ?? "-";
 
-        <p className="text-xs font-medium text-muted-foreground mb-2">
-          {isRevealing ? "กำลังรวมคะแนนกรรมการ..." : "คะแนนจากกรรมการ"}
-        </p>
-
-        <div className="my-4 text-7xl font-bold tracking-tighter tabular-nums text-primary">
-          {isRevealing ? rollingScore : round.actualScore ?? "-"}
-        </div>
-
-        {!isRevealing && (
-          <div className="flex flex-col gap-3 mt-4">
-            {myBet && (
-              <div className="rounded-md border border-border bg-background p-3 text-sm">
-                <div className="text-muted-foreground mb-1">
-                  คุณทาย <span className="font-semibold text-foreground">{myBet.predictedScore}</span> (ลง {myBet.wager} Coin)
+            return (
+              <div
+                key={round.id}
+                className="rounded-lg border-2 border-[#0a0b0f] bg-background p-3 flex items-center justify-between gap-3 text-left"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <HamsterSprite
+                    track={track}
+                    pose={revealing ? "run" : "win"}
+                    size="sm"
+                    running={revealing}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-muted-foreground">
+                      {track.name}
+                    </div>
+                    <div className="text-sm font-black truncate">{team.name}</div>
+                  </div>
                 </div>
-                {myBet.tier === "jackpot" && (
-                  <div className="text-base font-bold text-primary">
-                    JACKPOT! รับ +{myBet.payout} Coin
-                  </div>
-                )}
-                {myBet.tier === "near" && (
-                  <div className="text-base font-semibold text-success">
-                    เกือบเป๊ะ! คืน {myBet.payout} Coin (Streak +1)
-                  </div>
-                )}
-                {myBet.tier === "close" && (
-                  <div className="text-base font-medium text-foreground">
-                    เฉียดนิดเดียว! คืน {myBet.payout} Coin
-                  </div>
-                )}
-                {myBet.tier === "miss" && (
-                  <div className="text-sm font-medium text-destructive">
-                    ผิดเกิน 2 คะแนน — เสียรอบนี้ {myBet.wager} Coin
-                  </div>
-                )}
+
+                <div className="text-4xl font-black italic tracking-tighter tabular-nums text-primary shrink-0">
+                  {displayScore}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {!isAnyRevealing && (
+          <div className="flex flex-col gap-3 mt-2">
+            {myBets.length > 0 && (
+              <div className="rounded-lg border-2 border-[#0a0b0f] bg-background p-3 text-sm">
+                <div className="text-muted-foreground mb-1">
+                  ผลรวมโพยของคุณใน Set นี้ ({myBets.length} สาย · ลงไป {totalMyWager} Coin)
+                </div>
+                <div
+                  className={
+                    totalMyPayout > 0
+                      ? "text-lg font-black text-primary"
+                      : "text-sm font-bold text-destructive"
+                  }
+                >
+                  {totalMyPayout > 0
+                    ? `รับรวม +${totalMyPayout} Coin!`
+                    : "รอบนี้ยังไม่ได้คืน สู้ใหม่ Set หน้า!"}
+                </div>
               </div>
             )}
 
             {jackpotWinners.length > 0 && (
-              <div className="rounded-md border border-primary/40 bg-primary/10 p-3">
-                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-primary mb-1">
+              <div className="rounded-lg border-2 border-primary/50 bg-primary/10 p-3">
+                <div className="flex items-center justify-center gap-1.5 text-xs font-black text-primary mb-1">
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>JACKPOT WINNERS</span>
                 </div>
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-sm font-bold text-foreground">
                   {jackpotWinners.join(", ")}
                 </p>
               </div>
-            )}
-
-            {round.trackBonusAwarded && (
-              <Badge variant="gold" className="mx-auto">
-                โบนัสสาย {track.name}: +15 Coin ให้ทุกคนในสาย!
-              </Badge>
             )}
           </div>
         )}

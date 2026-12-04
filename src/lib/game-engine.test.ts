@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildTeamSets,
   calculateTrackBonusEligibility,
   calculateTrackPositions,
   evaluateBet,
@@ -122,7 +123,7 @@ describe("calculateTrackPositions", () => {
       { id: "p2", nickname: "B", trackId: "roblox", avatarIndex: 2, coins: 100, streak: 0, bestStreak: 0, lastBailoutRoundId: null, createdAt: "" },
     ];
     const rounds: Round[] = [
-      { id: "r1", teamId: "t1", status: "settled", actualScore: 90, openedAt: "", settledAt: "", trackBonusAwarded: true },
+      { id: "r1", teamId: "t1", setNumber: 1, status: "settled", actualScore: 90, openedAt: "", settledAt: "", trackBonusAwarded: true },
     ];
     const bets: Bet[] = [
       { id: "b1", roundId: "r1", playerId: "p1", predictedScore: 90, wager: 20, payout: 100, tier: "jackpot", createdAt: "" },
@@ -191,5 +192,28 @@ describe("rankGamblers & rollBailoutReward", () => {
       expect(reward.coins).toBeLessThanOrEqual(30);
       expect(reward.caption.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("buildTeamSets", () => {
+  it("groups unscored teams into 4-track sets and skips scored teams", () => {
+    const teams: Team[] = [
+      { id: "1", name: "Scored", trackId: "unity_3d", judgeScore: 88, orderIndex: 0 },
+      { id: "2", name: "U3D-1", trackId: "unity_3d", judgeScore: null, orderIndex: 1 },
+      { id: "3", name: "U2D-1", trackId: "unity_2d", judgeScore: null, orderIndex: 2 },
+      { id: "4", name: "WEB-1", trackId: "webapp", judgeScore: null, orderIndex: 3 },
+      { id: "5", name: "RBLX-1", trackId: "roblox", judgeScore: null, orderIndex: 4 },
+      { id: "6", name: "U3D-2", trackId: "unity_3d", judgeScore: null, orderIndex: 5 },
+    ];
+    const sets = buildTeamSets(teams);
+    expect(sets).toHaveLength(2);
+    expect(sets[0].setNumber).toBe(1);
+    expect(sets[0].teams.unity_3d?.name).toBe("U3D-1");
+    expect(sets[0].teams.unity_2d?.name).toBe("U2D-1");
+    expect(sets[0].teams.webapp?.name).toBe("WEB-1");
+    expect(sets[0].teams.roblox?.name).toBe("RBLX-1");
+    expect(sets[1].setNumber).toBe(2);
+    expect(sets[1].teams.unity_3d?.name).toBe("U3D-2");
+    expect(sets[1].teams.roblox).toBeUndefined();
   });
 });

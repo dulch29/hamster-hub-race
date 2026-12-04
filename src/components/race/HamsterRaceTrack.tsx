@@ -6,7 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import {
   CheerEvent,
+  Round,
   RoundStatus,
+  Team,
   TRACKS,
   TrackId,
   TrackRacePosition,
@@ -27,6 +29,8 @@ export function HamsterRaceTrack({
   cheers,
   variant = "compact",
   activeTrackId,
+  activeTeamsByTrack,
+  activeRounds = [],
   roundStatus,
   winningTeamName,
   overdrive = false,
@@ -35,6 +39,8 @@ export function HamsterRaceTrack({
   cheers: CheerEvent[];
   variant?: "compact" | "stage";
   activeTrackId?: TrackId | null;
+  activeTeamsByTrack?: Partial<Record<TrackId, Team>>;
+  activeRounds?: Round[];
   roundStatus?: RoundStatus | null;
   winningTeamName?: string | null;
   overdrive?: boolean;
@@ -99,11 +105,17 @@ export function HamsterRaceTrack({
             const pct = Math.max(6, Math.min(92, (pos.segment / 10) * 86 + 6));
             const progressPct = Math.max(0, Math.min(100, (pos.segment / 10) * 100));
             const isLeader = leaderTrackId === track.id;
-            const isPresenting = activeTrackId === track.id;
+            const laneTeam = activeTeamsByTrack?.[track.id] ?? null;
+            const laneRound = laneTeam
+              ? activeRounds.find((r) => r.teamId === laneTeam.id) ?? null
+              : null;
+            const laneStatus = laneRound?.status ?? roundStatus ?? null;
+            const isPresenting =
+              Boolean(laneTeam) || activeTrackId === track.id;
             const trackCheers = cheers.filter((c) => c.trackId === track.id);
-            const isRoundSettled = roundStatus === "settled" && isPresenting;
+            const isRoundSettled = laneStatus === "settled" && isPresenting;
             const isMoving =
-              pos.segment > 0 || trackCheers.length > 0 || roundStatus === "open";
+              pos.segment > 0 || trackCheers.length > 0 || laneStatus === "open";
             const pose = isRoundSettled ? "win" : "run";
 
             return (
@@ -137,10 +149,11 @@ export function HamsterRaceTrack({
                   />
 
                   <div className="hidden sm:flex flex-col min-w-0 leading-tight">
-                    <span className="text-xs font-black text-foreground whitespace-nowrap">
-                      {track.name}
+                    <span className="text-xs font-black text-foreground whitespace-nowrap truncate">
+                      {laneTeam ? laneTeam.name : track.name}
                     </span>
                     <span className="text-[11px] font-bold text-primary tabular-nums whitespace-nowrap">
+                      {laneTeam ? `${track.name} · ` : ""}
                       {pos.betCount} โพย
                     </span>
                   </div>
@@ -223,7 +236,10 @@ export function HamsterRaceTrack({
                   {isRoundSettled && (
                     <div className="absolute right-8 sm:right-12 top-1/2 -translate-y-1/2 z-30 arcade-skew bg-[#0a0b0f] border-2 border-primary px-3 py-1 shadow-[3px_3px_0px_#0a0b0f] animate-jackpot-pop">
                       <span className="arcade-unskew inline-block text-xs sm:text-sm font-black text-primary tracking-tight">
-                        SETTLED · {winningTeamName ?? track.name}
+                        {laneRound?.actualScore
+                          ? `${laneRound.actualScore} PTS`
+                          : "SETTLED"}{" "}
+                        · {laneTeam?.name ?? winningTeamName ?? track.name}
                       </span>
                     </div>
                   )}

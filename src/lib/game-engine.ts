@@ -290,3 +290,48 @@ export function formatPatSummaryText(teams: Team[]): string {
     ...lines,
   ].join("\n");
 }
+
+export interface TeamSet {
+  setNumber: number;
+  teams: Partial<Record<TrackId, Team>>;
+}
+
+/**
+ * Groups unscored teams into synchronized 4-track Sets (1 team per track per Set).
+ */
+export function buildTeamSets(teams: Team[]): TeamSet[] {
+  const unscored = teams
+    .filter((t) => t.judgeScore === null)
+    .sort((a, b) => a.orderIndex - b.orderIndex);
+
+  const byTrack: Record<TrackId, Team[]> = {
+    unity_3d: [],
+    unity_2d: [],
+    webapp: [],
+    roblox: [],
+  };
+
+  for (const t of unscored) {
+    byTrack[t.trackId].push(t);
+  }
+
+  const maxSets = Math.max(
+    byTrack.unity_3d.length,
+    byTrack.unity_2d.length,
+    byTrack.webapp.length,
+    byTrack.roblox.length
+  );
+
+  const sets: TeamSet[] = [];
+  for (let i = 0; i < maxSets; i++) {
+    const slot: Partial<Record<TrackId, Team>> = {};
+    for (const track of TRACKS) {
+      if (byTrack[track.id][i]) {
+        slot[track.id] = byTrack[track.id][i];
+      }
+    }
+    sets.push({ setNumber: i + 1, teams: slot });
+  }
+
+  return sets;
+}

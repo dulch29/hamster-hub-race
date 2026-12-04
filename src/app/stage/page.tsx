@@ -17,7 +17,16 @@ import { useGameStore } from "@/lib/store";
 import { TRACK_MAP } from "@/types/game";
 
 export default function StagePage() {
-  const { snapshot, cheers, crowdMap, countdownSecondsLeft, activeRound, activeTeam } = useGameStore();
+  const {
+    snapshot,
+    cheers,
+    crowdMap,
+    countdownSecondsLeft,
+    activeRound,
+    activeRounds,
+    activeTeam,
+    activeTeamsByTrack,
+  } = useGameStore();
   const [soundEnabled, setSoundEnabled] = React.useState(true);
   const [showLeaderboard, setShowLeaderboard] = React.useState(false);
   const [joinUrl, setJoinUrl] = React.useState("https://hamsterhub.vercel.app");
@@ -50,9 +59,10 @@ export default function StagePage() {
     [snapshot.players]
   );
 
-  const roundBetCount = activeRound
-    ? snapshot.bets.filter((b) => b.roundId === activeRound.id).length
-    : 0;
+  const activeRoundIds = new Set(activeRounds.map((r) => r.id));
+  const roundBetCount = snapshot.bets.filter((b) =>
+    activeRoundIds.has(b.roundId)
+  ).length;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -68,13 +78,13 @@ export default function StagePage() {
             </span>
           </Link>
 
-          {activeTeam ? (
+          {activeRounds.length > 0 ? (
             <div className="flex items-center gap-2 min-w-0">
               <Badge variant="gold" className="text-sm px-3 py-1">
-                กำลังพรีเซนต์: {activeTeam.name} ({TRACK_MAP[activeTeam.trackId].name})
+                SET #{activeRounds[0].setNumber} LIVE · {activeRounds.length} สาย
               </Badge>
               <Badge variant="outline" className="tabular-nums">
-                {roundBetCount} โพยรอบนี้
+                {roundBetCount} โพย Set นี้
               </Badge>
               {countdownSecondsLeft !== null && (
                 <Badge
@@ -88,7 +98,7 @@ export default function StagePage() {
               )}
             </div>
           ) : (
-            <Badge variant="outline">รอเปิดรอบถัดไป</Badge>
+            <Badge variant="outline">รอเปิด Set ถัดไป</Badge>
           )}
         </div>
 
@@ -134,6 +144,8 @@ export default function StagePage() {
                 cheers={cheers}
                 variant="stage"
                 activeTrackId={activeTeam?.trackId ?? null}
+                activeTeamsByTrack={activeTeamsByTrack}
+                activeRounds={activeRounds}
                 roundStatus={activeRound?.status ?? null}
                 winningTeamName={activeTeam?.name ?? null}
               />
@@ -195,8 +207,8 @@ export default function StagePage() {
       </main>
 
       <TensionRevealOverlay
-        round={activeRound}
-        team={activeTeam}
+        rounds={activeRounds}
+        teams={snapshot.teams}
         bets={snapshot.bets}
         players={snapshot.players}
         currentPlayer={null}

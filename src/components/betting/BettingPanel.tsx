@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Coins, Flame, Sparkles, Zap } from "lucide-react";
+import { Check, Coins, Flame, Sparkles, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +15,7 @@ import {
   Round,
   Team,
   TRACK_MAP,
+  TrackId,
 } from "@/types/game";
 
 const WAGER_PRESETS = [10, 25, 50];
@@ -51,9 +52,9 @@ const CHEER_SKILLS: Array<{
 
 export function BettingPanel({
   player,
-  activeRound,
-  activeTeam,
-  existingBet,
+  activeRounds,
+  teams,
+  playerBets,
   hypeLevel = 0,
   countdownSecondsLeft = null,
   onPlaceBet,
@@ -61,15 +62,22 @@ export function BettingPanel({
   onOpenBailout,
 }: {
   player: Player | null;
-  activeRound: Round | null;
-  activeTeam: Team | null;
-  existingBet: Bet | null;
+  activeRounds: Round[];
+  teams: Team[];
+  playerBets: Bet[];
   hypeLevel?: number;
   countdownSecondsLeft?: number | null;
-  onPlaceBet: (predictedScore: number, wager: number) => Promise<void>;
-  onCheer: (kind: CheerKind) => Promise<void>;
+  onPlaceBet: (
+    roundId: string,
+    predictedScore: number,
+    wager: number
+  ) => Promise<void>;
+  onCheer: (trackId: TrackId, kind: CheerKind) => Promise<void>;
   onOpenBailout: () => void;
 }) {
+  const [selectedRoundId, setSelectedRoundId] = React.useState<string | null>(
+    null
+  );
   const [score, setScore] = React.useState<number>(80);
   const [bumpKey, setBumpKey] = React.useState<number>(0);
   const [wager, setWager] = React.useState<number>(25);
@@ -85,6 +93,28 @@ export function BettingPanel({
 
   const comboResetRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Auto-select player's own track round or first active round when a Set opens
+  React.useEffect(() => {
+    if (activeRounds.length === 0) {
+      setSelectedRoundId(null);
+      return;
+    }
+    if (selectedRoundId && activeRounds.some((r) => r.id === selectedRoundId)) {
+      return;
+    }
+    if (player) {
+      const ownTrackRound = activeRounds.find((r) => {
+        const tm = teams.find((t) => t.id === r.teamId);
+        return tm?.trackId === player.trackId;
+      });
+      if (ownTrackRound) {
+        setSelectedRoundId(ownTrackRound.id);
+        return;
+      }
+    }
+    setSelectedRoundId(activeRounds[0].id);
+  }, [activeRounds, selectedRoundId, player, teams]);
+
   React.useEffect(() => {
     if (player && wager > player.coins && player.coins > 0) {
       setWager(player.coins);
@@ -92,6 +122,15 @@ export function BettingPanel({
       setWager(Math.min(25, player.coins));
     }
   }, [player?.coins, wager]);
+
+  const selectedRound =
+    activeRounds.find((r) => r.id === selectedRoundId) ?? activeRounds[0] ?? null;
+  const selectedTeam = selectedRound
+    ? teams.find((t) => t.id === selectedRound.teamId) ?? null
+    : null;
+  const existingBet = selectedRound
+    ? playerBets.find((b) => b.roundId === selectedRound.id) ?? null
+    : null;
 
   const updateScore = (next: number) => {
     const clamped = Math.max(1, Math.min(100, next));
@@ -109,11 +148,11 @@ export function BettingPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!player || !activeRound) return;
+    if (!player || !selectedRound) return;
     setSubmitting(true);
     setError(null);
     try {
-      await onPlaceBet(score, wager);
+      await onPlaceBet(selectedRound.id, score, wager);
       playBetLockSound();
       showPop(`-${wager} COIN · LOCKED`);
     } catch (err) {
@@ -134,13 +173,14 @@ export function BettingPanel({
     if (comboResetRef.current) clearTimeout(comboResetRef.current);
     comboResetRef.current = setTimeout(() => setCheerCombo(0), 5000);
 
-    await onCheer(kind);
+    const targetTrack = selectedTeam?.trackId ?? player?.trackId ?? "unity_3d";
+    await onCheer(targetTrack, kind);
     showPop(nextCombo > 1 ? `${tag} · COMBO x${nextCombo}` : `${tag} BOOST!`);
     setTimeout(() => setCheerCooldown(false), 1200);
   };
 
-  const isRoundOpen = activeRound?.status === "open";
-  const track = activeTeam ? TRACK_MAP[activeTeam.trackId] : null;
+  const isRoundOpen = selectedRound?.status === "open";
+  const track = selectedTeam ? TRACK_MAP[selectedTeam.trackId] : null;
   const potentialMultiplier = player ? Math.min(8, 5 + player.streak) : 5;
 
   const renderCheerDeck = () => (
@@ -214,7 +254,6 @@ export function BettingPanel({
 
   return (
     <Card className="relative overflow-visible">
-      {/* Floating RPG Combat-Text Feedback */}
       {combatPop && (
         <div
           key={combatPop.id}
@@ -235,17 +274,17 @@ export function BettingPanel({
           )}
           <div className="min-w-0">
             <div className="zzz-chamfer inline-block bg-primary text-primary-foreground px-2.5 py-0.5 text-[10px] font-black italic uppercase tracking-wider mb-0.5">
-              Command Menu
+              {selectedRound ? `SET #${selectedRound.setNumber}` : "Command Menu"}
             </div>
             <CardTitle className="truncate">
-              {activeTeam ? activeTeam.name : "รอสตาฟฟ์เปิดรอบถัดไป"}
+              {selectedTeam ? selectedTeam.name : "รอสตาฟฟ์เปิด Set ถัดไป"}
             </CardTitle>
           </div>
         </div>
 
-        {activeRound && (
+        {selectedRound && (
           <div className="flex items-center gap-1.5 shrink-0">
-            {countdownSecondsLeft !== null && activeRound.status === "open" && (
+            {countdownSecondsLeft !== null && selectedRound.status === "open" && (
               <Badge
                 variant={countdownSecondsLeft <= 5 ? "destructive" : "gold"}
                 className="animate-combo-slam tabular-nums"
@@ -255,19 +294,19 @@ export function BettingPanel({
             )}
             <Badge
               variant={
-                activeRound.status === "open"
+                selectedRound.status === "open"
                   ? "success"
-                  : activeRound.status === "locked" ||
-                      activeRound.status === "revealing"
+                  : selectedRound.status === "locked" ||
+                      selectedRound.status === "revealing"
                     ? "gold"
                     : "default"
               }
             >
-              {activeRound.status === "open"
+              {selectedRound.status === "open"
                 ? "เปิดรับแทง"
-                : activeRound.status === "locked"
+                : selectedRound.status === "locked"
                   ? "ปิดรับแทง"
-                  : activeRound.status === "revealing"
+                  : selectedRound.status === "revealing"
                     ? "กำลังเฉลย!"
                     : "จบรอบแล้ว"}
             </Badge>
@@ -276,11 +315,63 @@ export function BettingPanel({
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4">
+        {/* 4-Track Set Switcher Bar */}
+        {activeRounds.length > 0 && (
+          <div className="grid grid-cols-4 gap-1.5">
+            {activeRounds.map((r) => {
+              const tm = teams.find((t) => t.id === r.teamId);
+              if (!tm) return null;
+              const tr = TRACK_MAP[tm.trackId];
+              const isSelected = selectedRound?.id === r.id;
+              const hasBet = playerBets.some((b) => b.roundId === r.id);
+
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedRoundId(r.id);
+                    setError(null);
+                  }}
+                  className={cn(
+                    "relative rounded-lg border-2 p-1.5 flex flex-col items-center gap-1 cursor-pointer transition-colors duration-100",
+                    isSelected
+                      ? "border-primary bg-primary/15 shadow-[2px_2px_0px_#0a0b0f]"
+                      : "border-[#2e3140] bg-background hover:bg-accent"
+                  )}
+                >
+                  <img
+                    src={tr.logo}
+                    alt={tr.name}
+                    className="h-6 w-6 rounded object-contain"
+                  />
+                  <span className="text-[10px] font-black truncate w-full text-center leading-none">
+                    {tm.name}
+                  </span>
+                  {hasBet && (
+                    <span
+                      title="ลงเดิมพันแล้ว"
+                      className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-success text-success-foreground border border-[#0a0b0f] flex items-center justify-center"
+                    >
+                      <Check className="h-2.5 w-2.5" />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Live Hype / Decibel Meter */}
         <div className="rounded-lg border-2 border-[#0a0b0f] bg-[#111217] px-3 py-2 flex flex-col gap-1.5">
           <div className="flex items-center justify-between text-[11px] font-black italic">
             <span className="text-muted-foreground">ARENA HYPE METER</span>
-            <span className={cn("tabular-nums", hypeLevel >= 100 ? "text-primary" : "text-foreground")}>
+            <span
+              className={cn(
+                "tabular-nums",
+                hypeLevel >= 100 ? "text-primary" : "text-foreground"
+              )}
+            >
               {hypeLevel >= 100 ? "OVERDRIVE 100%" : `${hypeLevel}%`}
             </span>
           </div>
@@ -300,7 +391,7 @@ export function BettingPanel({
                 Coin หมดกระเป๋าแล้ว!
               </p>
               <p className="text-xs text-muted-foreground">
-                กดรับ Supply Drop เพื่อสุ่มรับ 15–30 Coin ฟรีกลับมาเล่นต่อได้เลย
+                กดรับ Supply Drop เพื่อสุ่มรับ 15-30 Coin ฟรีกลับมาเล่นต่อได้เลย
               </p>
             </div>
             <Button size="sm" onClick={onOpenBailout}>
@@ -343,7 +434,6 @@ export function BettingPanel({
                 </div>
               </div>
 
-              {/* Power Gauge Bar + Range Input */}
               <div className="relative h-5 rounded-md border-2 border-[#050608] bg-[#090a0d] overflow-hidden p-0.5">
                 <div
                   className="h-full rounded-sm bg-primary transition-[width] duration-100 ease-out"
@@ -425,12 +515,12 @@ export function BettingPanel({
         )}
 
         {/* Locked Bet Summary + ZZZ Cheer Skill Cards */}
-        {(existingBet || (activeRound && !isRoundOpen)) && (
+        {(existingBet || (selectedRound && !isRoundOpen)) && (
           <div className="flex flex-col gap-3">
             {existingBet && (
               <div className="rounded-lg border-2 border-[#050608] bg-background p-3 flex items-center justify-between gap-2 shadow-[2px_2px_0px_#050608]">
                 <div>
-                  <div className="text-xs text-muted-foreground">โพยของคุณรอบนี้</div>
+                  <div className="text-xs text-muted-foreground">โพยของคุณสายนี้</div>
                   <div className="text-base font-black tabular-nums">
                     ทาย {existingBet.predictedScore} คะแนน • ลง {existingBet.wager} Coin
                   </div>
@@ -462,10 +552,10 @@ export function BettingPanel({
         )}
 
         {/* Idle State Cheer */}
-        {!activeRound && player && (
+        {!selectedRound && player && (
           <div className="flex flex-col gap-3">
             <div className="rounded-lg border-2 border-[#0a0b0f] bg-background p-3 text-center text-sm text-muted-foreground">
-              เตรียม Coin ให้พร้อม : รอสตาฟฟ์เปิดรอบทีมแรก!
+              เตรียม Coin ให้พร้อม : รอสตาฟฟ์เปิด Set แรก!
             </div>
             {renderCheerDeck()}
           </div>

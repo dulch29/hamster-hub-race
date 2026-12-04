@@ -35,6 +35,11 @@ export interface GameStore {
   openRound(teamId: string): Promise<void>;
   lockRound(roundId: string): Promise<void>;
   revealAndSettleRound(roundId: string, judgeScore: number): Promise<void>;
+  openSet(teamIds: string[], setNumber: number): Promise<void>;
+  lockSet(roundIds: string[]): Promise<void>;
+  revealAndSettleSet(
+    entries: Array<{ roundId: string; judgeScore: number }>
+  ): Promise<void>;
   resetEvent(): Promise<void>;
 }
 

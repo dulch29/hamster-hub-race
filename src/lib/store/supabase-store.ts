@@ -50,6 +50,7 @@ interface DbPlayer {
 interface DbRound {
   id: string;
   team_id: string;
+  set_number?: number;
   status: Round["status"];
   actual_score: number | null;
   opened_at: string;
@@ -113,6 +114,7 @@ export class SupabaseGameStore implements GameStore {
     const rounds: Round[] = ((roundsRes.data ?? []) as DbRound[]).map((r) => ({
       id: r.id,
       teamId: r.team_id,
+      setNumber: r.set_number ?? 1,
       status: r.status,
       actualScore: r.actual_score,
       openedAt: r.opened_at,
@@ -391,24 +393,36 @@ export class SupabaseGameStore implements GameStore {
   }
 
   async openRound(teamId: string): Promise<void> {
+    await this.openSet([teamId], 1);
+  }
+
+  async openSet(teamIds: string[], setNumber: number): Promise<void> {
+    if (teamIds.length === 0) return;
     await this.client
       .from("rounds")
       .update({ status: "idle" })
       .in("status", ["open", "locked"]);
 
-    await this.client.from("rounds").insert({
+    const rows = teamIds.map((teamId) => ({
       id: uid("rnd"),
       team_id: teamId,
+      set_number: setNumber,
       status: "open",
-    });
+    }));
+    await this.client.from("rounds").insert(rows);
     this.scheduleRefresh();
   }
 
   async lockRound(roundId: string): Promise<void> {
+    await this.lockSet([roundId]);
+  }
+
+  async lockSet(roundIds: string[]): Promise<void> {
+    if (roundIds.length === 0) return;
     await this.client
       .from("rounds")
       .update({ status: "locked" })
-      .eq("id", roundId);
+      .in("id", roundIds);
     this.scheduleRefresh();
   }
 
@@ -416,18 +430,34 @@ export class SupabaseGameStore implements GameStore {
     roundId: string,
     judgeScore: number
   ): Promise<void> {
-    const safeScore = Math.max(1, Math.min(100, Math.round(judgeScore)));
-    await this.client
-      .from("rounds")
-      .update({ status: "revealing", actual_score: safeScore })
-      .eq("id", roundId);
+    await this.revealAndSettleSet([{ roundId, judgeScore }]);
+  }
+
+  async revealAndSettleSet(
+    entries: Array<{ roundId: string; judgeScore: number }>
+  ): Promise<void> {
+    if (entries.length === 0) return;
+    await Promise.all(
+      entries.map(({ roundId, judgeScore }) => {
+        const safeScore = Math.max(1, Math.min(100, Math.round(judgeScore)));
+        return this.client
+          .from("rounds")
+          .update({ status: "revealing", actual_score: safeScore })
+          .eq("id", roundId);
+      })
+    );
     this.scheduleRefresh();
 
     setTimeout(async () => {
-      await this.client.rpc("settle_round", {
-        p_round_id: roundId,
-        p_judge_score: safeScore,
-      });
+      await Promise.all(
+        entries.map(({ roundId, judgeScore }) => {
+          const safeScore = Math.max(1, Math.min(100, Math.round(judgeScore)));
+          return this.client.rpc("settle_round", {
+            p_round_id: roundId,
+            p_judge_score: safeScore,
+          });
+        })
+      );
       this.scheduleRefresh();
     }, 2500);
   }

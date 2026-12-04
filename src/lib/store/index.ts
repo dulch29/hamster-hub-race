@@ -1,7 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheerEvent, CountdownEvent, CrowdState, GameSnapshot } from "@/types/game";
+import {
+  CheerEvent,
+  CountdownEvent,
+  CrowdState,
+  GameSnapshot,
+  Team,
+  TrackId,
+} from "@/types/game";
 import { LocalGameStore } from "./local-store";
 import { SupabaseGameStore } from "./supabase-store";
 import { createEmptySnapshot, GameStore } from "./types";
@@ -133,6 +140,28 @@ export function useGameStore() {
     );
   }, [snapshot.rounds, snapshot.activeRoundId]);
 
+  // All rounds belonging to the currently active Set (all 4 tracks together!)
+  const activeRounds = useMemo(() => {
+    if (!activeRound) return [];
+    const targetSet = activeRound.setNumber;
+    const sameSet = snapshot.rounds.filter((r) => r.setNumber === targetSet);
+    // Keep only the latest batch if setNumber was reused after reset
+    const nonIdle = sameSet.filter((r) => r.status !== "idle");
+    if (nonIdle.length > 0) return nonIdle;
+    return [activeRound];
+  }, [snapshot.rounds, activeRound]);
+
+  const activeTeamsByTrack = useMemo(() => {
+    const map: Partial<Record<TrackId, Team>> = {};
+    for (const r of activeRounds) {
+      const team = snapshot.teams.find((t) => t.id === r.teamId);
+      if (team) {
+        map[team.trackId] = team;
+      }
+    }
+    return map;
+  }, [activeRounds, snapshot.teams]);
+
   const activeTeam = useMemo(
     () =>
       activeRound
@@ -141,14 +170,14 @@ export function useGameStore() {
     [snapshot.teams, activeRound]
   );
 
-  // Tick live countdown seconds left when activeRound is open
   useEffect(() => {
-    if (
-      !countdown ||
-      !activeRound ||
-      activeRound.id !== countdown.roundId ||
-      activeRound.status !== "open"
-    ) {
+    const hasOpen = activeRounds.some((r) => r.status === "open");
+    const matchesSet =
+      countdown &&
+      (activeRounds.some((r) => r.id === countdown.roundId) ||
+        (activeRound && countdown.roundId === `set_${activeRound.setNumber}`));
+
+    if (!countdown || !hasOpen || !matchesSet) {
       setCountdownSecondsLeft(null);
       return;
     }
@@ -166,7 +195,7 @@ export function useGameStore() {
     update();
     const id = setInterval(update, 250);
     return () => clearInterval(id);
-  }, [countdown, activeRound]);
+  }, [countdown, activeRounds, activeRound]);
 
   return {
     store,
@@ -180,6 +209,8 @@ export function useGameStore() {
     setPlayerId,
     currentPlayer,
     activeRound,
+    activeRounds,
     activeTeam,
+    activeTeamsByTrack,
   };
 }

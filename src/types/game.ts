@@ -98,6 +98,7 @@ export type RoundStatus = "idle" | "open" | "locked" | "revealing" | "settled";
 export interface Round {
   id: string;
   teamId: string;
+  setNumber: number;
   status: RoundStatus;
   actualScore: number | null;
   openedAt: string;

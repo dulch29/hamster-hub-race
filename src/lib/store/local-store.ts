@@ -308,37 +308,55 @@ export class LocalGameStore implements GameStore {
   }
 
   async openRound(teamId: string): Promise<void> {
-    const snap = this.readSnapshot();
-    const team = snap.teams.find((t) => t.id === teamId);
-    if (!team) throw new Error("ไม่พบทีมที่เลือก");
+    await this.openSet([teamId], 1);
+  }
 
-    // Close any previously open/locked round safely
+  async openSet(teamIds: string[], setNumber: number): Promise<void> {
+    const snap = this.readSnapshot();
+    const validIds = teamIds.filter((id) =>
+      snap.teams.some((t) => t.id === id)
+    );
+    if (validIds.length === 0) throw new Error("ไม่พบทีมที่เลือก");
+
     for (const r of snap.rounds) {
       if (r.status === "open" || r.status === "locked") {
         r.status = "idle";
       }
     }
 
-    const round: Round = {
-      id: uid("rnd"),
-      teamId,
-      status: "open",
-      actualScore: null,
-      openedAt: new Date().toISOString(),
-      settledAt: null,
-      trackBonusAwarded: false,
-    };
+    const nowIso = new Date().toISOString();
+    let firstId: string | null = null;
+    for (const teamId of validIds) {
+      const round: Round = {
+        id: uid("rnd"),
+        teamId,
+        setNumber,
+        status: "open",
+        actualScore: null,
+        openedAt: nowIso,
+        settledAt: null,
+        trackBonusAwarded: false,
+      };
+      if (!firstId) firstId = round.id;
+      snap.rounds.push(round);
+    }
 
-    snap.rounds.push(round);
-    snap.activeRoundId = round.id;
+    snap.activeRoundId = firstId;
     this.writeSnapshot(snap);
   }
 
   async lockRound(roundId: string): Promise<void> {
+    await this.lockSet([roundId]);
+  }
+
+  async lockSet(roundIds: string[]): Promise<void> {
     const snap = this.readSnapshot();
-    const round = snap.rounds.find((r) => r.id === roundId);
-    if (!round) return;
-    round.status = "locked";
+    const idSet = new Set(roundIds);
+    for (const round of snap.rounds) {
+      if (idSet.has(round.id)) {
+        round.status = "locked";
+      }
+    }
     this.writeSnapshot(snap);
   }
 
@@ -346,25 +364,36 @@ export class LocalGameStore implements GameStore {
     roundId: string,
     judgeScore: number
   ): Promise<void> {
-    const safeScore = Math.max(1, Math.min(100, Math.round(judgeScore)));
-    const snap = this.readSnapshot();
-    const round = snap.rounds.find((r) => r.id === roundId);
-    if (!round) throw new Error("ไม่พบรอบนี้");
+    await this.revealAndSettleSet([{ roundId, judgeScore }]);
+  }
 
-    // Step 1: Enter revealing state so all clients play the 2.5s slot-roll animation
-    round.status = "revealing";
-    round.actualScore = safeScore;
+  async revealAndSettleSet(
+    entries: Array<{ roundId: string; judgeScore: number }>
+  ): Promise<void> {
+    if (entries.length === 0) return;
+    const snap = this.readSnapshot();
+
+    for (const { roundId, judgeScore } of entries) {
+      const safeScore = Math.max(1, Math.min(100, Math.round(judgeScore)));
+      const round = snap.rounds.find((r) => r.id === roundId);
+      if (!round) continue;
+      round.status = "revealing";
+      round.actualScore = safeScore;
+    }
     this.writeSnapshot(snap);
 
-    const existingTimer = this.revealTimers.get(roundId);
-    if (existingTimer) clearTimeout(existingTimer);
+    for (const { roundId, judgeScore } of entries) {
+      const safeScore = Math.max(1, Math.min(100, Math.round(judgeScore)));
+      const existingTimer = this.revealTimers.get(roundId);
+      if (existingTimer) clearTimeout(existingTimer);
 
-    const timer = setTimeout(() => {
-      this.settleRoundNow(roundId, safeScore);
-      this.revealTimers.delete(roundId);
-    }, 2500);
+      const timer = setTimeout(() => {
+        this.settleRoundNow(roundId, safeScore);
+        this.revealTimers.delete(roundId);
+      }, 2500);
 
-    this.revealTimers.set(roundId, timer);
+      this.revealTimers.set(roundId, timer);
+    }
   }
 
   private settleRoundNow(roundId: string, safeScore: number): void {

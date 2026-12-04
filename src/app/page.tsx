@@ -29,7 +29,9 @@ export default function PlayerPage() {
     setPlayerId,
     currentPlayer,
     activeRound,
+    activeRounds,
     activeTeam,
+    activeTeamsByTrack,
   } = useGameStore();
 
   const [nickname, setNickname] = React.useState("");
@@ -49,20 +51,19 @@ export default function PlayerPage() {
     [snapshot.teams, snapshot.players, snapshot.rounds, snapshot.bets]
   );
 
-  const existingBet = React.useMemo(() => {
-    if (!activeRound || !currentPlayer) return null;
-    return (
-      snapshot.bets.find(
-        (b) => b.roundId === activeRound.id && b.playerId === currentPlayer.id
-      ) ?? null
+  const playerBets = React.useMemo(() => {
+    if (!currentPlayer || activeRounds.length === 0) return [];
+    const activeIds = new Set(activeRounds.map((r) => r.id));
+    return snapshot.bets.filter(
+      (b) => b.playerId === currentPlayer.id && activeIds.has(b.roundId)
     );
-  }, [snapshot.bets, activeRound, currentPlayer]);
+  }, [snapshot.bets, activeRounds, currentPlayer]);
 
-  // Hype Level (0-100%) driven by live cheers & active round bets
-  const roundBetsCount = activeRound
-    ? snapshot.bets.filter((b) => b.roundId === activeRound.id).length
-    : 0;
-  const hypeLevel = Math.min(100, cheers.length * 14 + roundBetsCount * 6);
+  const activeRoundIds = new Set(activeRounds.map((r) => r.id));
+  const setBetsCount = snapshot.bets.filter((b) =>
+    activeRoundIds.has(b.roundId)
+  ).length;
+  const hypeLevel = Math.min(100, cheers.length * 14 + setBetsCount * 4);
   const isOverdrive = hypeLevel >= 100;
 
   const handleJoin = async (e: React.FormEvent) => {
@@ -83,15 +84,18 @@ export default function PlayerPage() {
     }
   };
 
-  const handlePlaceBet = async (predictedScore: number, wager: number) => {
-    if (!activeRound || !currentPlayer) return;
-    await store.placeBet(activeRound.id, currentPlayer.id, predictedScore, wager);
+  const handlePlaceBet = async (
+    roundId: string,
+    predictedScore: number,
+    wager: number
+  ) => {
+    if (!currentPlayer) return;
+    await store.placeBet(roundId, currentPlayer.id, predictedScore, wager);
   };
 
-  const handleCheer = async (kind: CheerKind) => {
+  const handleCheer = async (trackId: TrackId, kind: CheerKind) => {
     if (!currentPlayer) return;
-    const targetTrack = activeTeam?.trackId ?? currentPlayer.trackId;
-    await store.sendCheer(targetTrack, currentPlayer.nickname, kind);
+    await store.sendCheer(trackId, currentPlayer.nickname, kind);
   };
 
   const handleBailoutSpin = async () => {
@@ -103,9 +107,7 @@ export default function PlayerPage() {
     <div className="min-h-screen flex flex-col bg-background">
       <ArcadeNav currentPlayer={currentPlayer} />
 
-      {/* Single-Viewport 12-Column Split HUD */}
       <main className="mx-auto w-full max-w-7xl px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left 8 Cols: Street-Marathon Track + Urban Plaza Crowd + Live Ticker */}
         <section
           className="lg:col-span-8 flex flex-col"
           aria-label="สนามแข่งแฮมสเตอร์และลานผู้ชม"
@@ -115,6 +117,8 @@ export default function PlayerPage() {
             cheers={cheers}
             variant="compact"
             activeTrackId={activeTeam?.trackId ?? null}
+            activeTeamsByTrack={activeTeamsByTrack}
+            activeRounds={activeRounds}
             roundStatus={activeRound?.status ?? null}
             winningTeamName={activeTeam?.name ?? null}
             overdrive={isOverdrive}
@@ -135,13 +139,12 @@ export default function PlayerPage() {
           />
         </section>
 
-        {/* Right 4 Cols: Sticky Betting Command Deck */}
         <aside className="lg:col-span-4 lg:sticky lg:top-[72px]" aria-label="แผงทายคะแนน">
           <BettingPanel
             player={currentPlayer}
-            activeRound={activeRound}
-            activeTeam={activeTeam}
-            existingBet={existingBet}
+            activeRounds={activeRounds}
+            teams={snapshot.teams}
+            playerBets={playerBets}
             hypeLevel={hypeLevel}
             countdownSecondsLeft={countdownSecondsLeft}
             onPlaceBet={handlePlaceBet}
@@ -151,7 +154,6 @@ export default function PlayerPage() {
         </aside>
       </main>
 
-      {/* Join Dialog (First Visit) */}
       <Dialog open={ready && !currentPlayer}>
         <DialogContent className="max-w-lg">
           <div className="zzz-chamfer inline-block bg-primary text-primary-foreground px-2.5 py-0.5 text-xs font-black italic uppercase mb-2">
@@ -223,17 +225,15 @@ export default function PlayerPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Bailout Spin Modal */}
       <BailoutModal
         open={bailoutOpen}
         onOpenChange={setBailoutOpen}
         onSpin={handleBailoutSpin}
       />
 
-      {/* Tension Reveal Overlay */}
       <TensionRevealOverlay
-        round={activeRound}
-        team={activeTeam}
+        rounds={activeRounds}
+        teams={snapshot.teams}
         bets={snapshot.bets}
         players={snapshot.players}
         currentPlayer={currentPlayer}
