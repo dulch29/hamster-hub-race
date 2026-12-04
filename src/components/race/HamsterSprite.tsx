@@ -42,12 +42,13 @@ export function HamsterSprite({
     return () => clearInterval(id);
   }, [running, pose, runFrames.length]);
 
-  const src =
+  const baseSrc =
     pose === "run"
       ? running
         ? runFrames[frame % runFrames.length]
         : track.sprite
       : `${track.spriteBase}_${pose}.png`;
+  const src = `${baseSrc}?v=4`;
 
   const dims =
     size === "lg"
