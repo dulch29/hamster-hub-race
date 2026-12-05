@@ -238,7 +238,7 @@ export default function PlayerPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-bold">เลือกสายของคุณ (4 สายพันธุ์)</span>
+              <span className="text-sm font-bold">เลือกสายของคุณ ({TRACKS.length} สาย)</span>
               <div className="grid grid-cols-2 gap-2.5">
                 {TRACKS.map((t) => {
                   const selected = selectedTrack === t.id;

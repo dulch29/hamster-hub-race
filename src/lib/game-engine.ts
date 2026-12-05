@@ -315,6 +315,7 @@ export function buildTeamSets(teams: Team[]): TeamSet[] {
     unity_2d: [],
     webapp: [],
     roblox: [],
+    portfolio: [],
   };
 
   for (const t of unscored) {
@@ -325,7 +326,8 @@ export function buildTeamSets(teams: Team[]): TeamSet[] {
     byTrack.unity_3d.length,
     byTrack.unity_2d.length,
     byTrack.webapp.length,
-    byTrack.roblox.length
+    byTrack.roblox.length,
+    byTrack.portfolio.length
   );
 
   const sets: TeamSet[] = [];

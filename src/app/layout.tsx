@@ -18,7 +18,7 @@ const notoSansThai = Noto_Sans_Thai({
 export const metadata: Metadata = {
   title: "Hamster Hub — Live Hamster Race & Score Betting",
   description:
-    "ทายคะแนนกรรมการ 1–100 ลุ้นแฮมสเตอร์ 4 สายพันธุ์วิ่งสดระหว่างพรีเซนต์ พร้อม Leaderboard Top 15 สู่ HamVillage",
+    "ทายคะแนนกรรมการ 1–100 ลุ้นแฮมสเตอร์วิ่งสดระหว่างพรีเซนต์ พร้อม Leaderboard Top 15 สู่ HamVillage",
 };
 
 export default function RootLayout({

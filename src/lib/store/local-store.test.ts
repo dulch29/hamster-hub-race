@@ -14,6 +14,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("local admin rewards", () => {
+  it("supports portfolio players and teams", async () => {
+    const store = new LocalGameStore();
+    const playerId = await store.joinPlayer("Portfolio Ham", "portfolio");
+    await store.addTeam("My Portfolio", "portfolio");
+    const snapshot = await store.getSnapshot();
+    expect(snapshot.players.find((player) => player.id === playerId)?.trackId).toBe("portfolio");
+    expect(snapshot.teams[0].trackId).toBe("portfolio");
+  });
   it("resets all teams and rounds while preserving players, wallets and tickets", async () => {
     const store = new LocalGameStore();
     const playerId = await store.joinPlayer("Ham", "webapp");

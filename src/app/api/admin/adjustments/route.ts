@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     if (body.action === "delete_queued_set") {
-      if (!Array.isArray(body.teamIds) || body.teamIds.length < 1 || body.teamIds.length > 4 || body.teamIds.some((id: unknown) => typeof id !== "string" || !id)) throw new Error("Invalid set");
+      if (!Array.isArray(body.teamIds) || body.teamIds.length < 1 || body.teamIds.length > 5 || body.teamIds.some((id: unknown) => typeof id !== "string" || !id)) throw new Error("Invalid set");
       const teams = await database.from("teams").select("id,judge_score").in("id", body.teamIds);
       if (teams.error) throw new Error(teams.error.message);
       if (teams.data.length !== new Set(body.teamIds).size || teams.data.some((team) => team.judge_score !== null)) throw new Error("ไม่พบทีม หรือ Set นี้มีผลคะแนนแล้ว");

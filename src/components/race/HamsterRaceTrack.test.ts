@@ -35,6 +35,7 @@ describe("getHamsterRunFrames", () => {
 
 describe("HamsterRaceTrack SSR markup", () => {
   const positions: Record<TrackId, TrackRacePosition> = {
+    portfolio: { trackId: "portfolio", segment: 0, betCount: 0, accuracyRate: 0, avgJudgeScore: 0 },
     unity_3d: {
       trackId: "unity_3d",
       segment: 6,

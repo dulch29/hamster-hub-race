@@ -1,4 +1,4 @@
-export type TrackId = "unity_3d" | "unity_2d" | "webapp" | "roblox";
+export type TrackId = "unity_3d" | "unity_2d" | "webapp" | "roblox" | "portfolio";
 
 export interface TrackMeta {
   id: TrackId;
@@ -54,11 +54,23 @@ export const TRACKS: TrackMeta[] = [
   },
 ];
 
+TRACKS.push({
+  id: "portfolio",
+  name: "Portfolio ส่วนตัว",
+  breed: "Syrian",
+  sprite: "/sprites/hamsters/syrian.png",
+  spriteBase: "/sprites/hamsters/syrian",
+  logo: "/sprites/tracks/portfolio.png",
+  accent: "#00A4AD",
+  code: "PORT",
+});
+
 export const TRACK_MAP: Record<TrackId, TrackMeta> = {
   unity_3d: TRACKS[0],
   unity_2d: TRACKS[1],
   webapp: TRACKS[2],
   roblox: TRACKS[3],
+  portfolio: TRACKS[4],
 };
 
 export interface Team {

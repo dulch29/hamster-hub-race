@@ -143,6 +143,7 @@ export default function AdminPage() {
     if (t.includes("2d") || t === "u2d") return "unity_2d";
     if (t.includes("web")) return "webapp";
     if (t.includes("roblox") || t === "rblx") return "roblox";
+    if (t.includes("portfolio") || t === "port" || t.includes("ส่วนตัว")) return "portfolio";
     return newTeamTrack;
   };
 
@@ -282,7 +283,7 @@ export default function AdminPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <Card className="lg:col-span-7">
             <CardHeader>
-              <CardTitle>ควบคุม Set การพรีเซนต์ (เปิดพร้อมกันทั้ง 4 สาย)</CardTitle>
+              <CardTitle>ควบคุม Set การพรีเซนต์ (เปิดพร้อมกันทั้ง {TRACKS.length} สาย)</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               {activeRounds.length > 0 ? (
@@ -441,7 +442,7 @@ export default function AdminPage() {
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  ยังไม่มี Set ที่กำลังแข่ง — กด Start Set ด้านล่างเพื่อเปิดรับแทงพร้อมกันทั้ง 4 สาย
+                  ยังไม่มี Set ที่กำลังแข่ง — กด Start Set ด้านล่างเพื่อเปิดรับแทงพร้อมกันทุกสาย
                 </p>
               )}
 
@@ -463,7 +464,7 @@ export default function AdminPage() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-black text-primary">
-                            SET #{setItem.setNumber} ({teamIds.length}/4 สาย)
+                            SET #{setItem.setNumber} ({teamIds.length}/{TRACKS.length} สาย)
                           </span>
                           <Button
                             size="sm"

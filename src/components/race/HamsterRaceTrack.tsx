@@ -96,6 +96,7 @@ export const HamsterRaceTrack = React.memo(function HamsterRaceTrack({
       unity_2d: [],
       webapp: [],
       roblox: [],
+      portfolio: [],
     };
     for (const cheer of cheers) {
       grouped[cheer.trackId].push(cheer);
