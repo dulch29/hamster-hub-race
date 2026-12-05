@@ -30,6 +30,16 @@ export async function POST(request: NextRequest) {
     const database = adminDatabase();
     let name: string;
     let args: Record<string, unknown>;
+    if (body.action === "judge_score") {
+      if (typeof body.teamId !== "string" || !body.teamId || !Number.isInteger(body.score) || body.score < 1 || body.score > 100) throw new Error("คะแนนต้องเป็นจำนวนเต็ม 1–100");
+      const rounds = await database.from("rounds").select("id").eq("team_id", body.teamId).in("status", ["open", "locked", "revealing"]).limit(1);
+      if (rounds.error) throw new Error(rounds.error.message);
+      if (rounds.data.length) throw new Error("กรุณาจบรอบของทีมก่อนแก้คะแนน Leaderboard");
+      const updated = await database.from("teams").update({ judge_score: body.score }).eq("id", body.teamId).select("id");
+      if (updated.error) throw new Error(updated.error.message);
+      if (!updated.data.length) throw new Error("ไม่พบทีม");
+      return NextResponse.json({ ok: true });
+    }
     if (body.action === "delete_queued_set") {
       if (!Array.isArray(body.teamIds) || body.teamIds.length < 1 || body.teamIds.length > 4 || body.teamIds.some((id: unknown) => typeof id !== "string" || !id)) throw new Error("Invalid set");
       const teams = await database.from("teams").select("id,judge_score").in("id", body.teamIds);

@@ -43,6 +43,15 @@ type BroadcastPayload =
   | { type: "COUNTDOWN"; countdown: CountdownEvent };
 
 export class LocalGameStore implements GameStore {
+  async updateJudgeScore(teamId: string, score: number): Promise<void> {
+    if (!Number.isInteger(score) || score < 1 || score > 100) throw new Error("คะแนนต้องเป็นจำนวนเต็ม 1–100");
+    const snapshot = this.readSnapshot();
+    const team = snapshot.teams.find((entry) => entry.id === teamId);
+    if (!team) throw new Error("ไม่พบทีม");
+    if (snapshot.rounds.some((round) => round.teamId === teamId && ["open", "locked", "revealing"].includes(round.status))) throw new Error("กรุณาจบรอบของทีมก่อนแก้คะแนน Leaderboard");
+    team.judgeScore = score;
+    this.writeSnapshot(snapshot);
+  }
   async deleteQueuedSet(teamIds: string[]): Promise<void> {
     const snapshot = this.readSnapshot();
     const ids = new Set(teamIds);

@@ -6,6 +6,7 @@ export type CrowdListener = (crowd: CrowdState) => void;
 export type CountdownListener = (countdown: CountdownEvent) => void;
 
 export interface GameStore {
+  updateJudgeScore(teamId: string, score: number): Promise<void>;
   deleteQueuedSet(teamIds: string[]): Promise<void>;
   adjustCoins(target: AdjustTarget, delta: number, reason?: string): Promise<{ applied: number }>;
   adjustPlayerTickets(playerId: string, delta: number): Promise<{ tickets: number }>;

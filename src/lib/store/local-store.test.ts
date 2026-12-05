@@ -14,6 +14,23 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("local admin rewards", () => {
+  it("corrects leaderboard scores without changing historical bets or balances", async () => {
+    const store = new LocalGameStore();
+    await store.addTeam("Team", "webapp");
+    const playerId = await store.joinPlayer("Ham", "webapp");
+    const teamId = (await store.getSnapshot()).teams[0].id;
+    await store.updateJudgeScore(teamId, 99);
+    const snapshot = await store.getSnapshot();
+    expect(snapshot.teams[0].judgeScore).toBe(99);
+    expect(snapshot.players.find((player) => player.id === playerId)?.coins).toBe(100);
+    expect(snapshot.rounds).toEqual([]);
+    await expect(store.updateJudgeScore(teamId, 101)).rejects.toThrow();
+    await expect(store.updateJudgeScore(teamId, 1.5)).rejects.toThrow();
+    await expect(store.updateJudgeScore("missing", 50)).rejects.toThrow();
+    await store.openSet([teamId], 1);
+    await expect(store.updateJudgeScore(teamId, 50)).rejects.toThrow();
+    expect((await store.getSnapshot()).teams[0].judgeScore).toBe(99);
+  });
   it("deletes only queued teams and protects teams with rounds", async () => {
     const store = new LocalGameStore();
     await store.addTeam("Keep", "webapp");

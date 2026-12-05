@@ -231,7 +231,7 @@ export default function StagePage() {
           </div>
           <p className="text-xs text-muted-foreground break-all">{joinUrl}</p>
           <div className="w-full border-t border-border pt-3 text-xs text-muted-foreground">
-            ทายคะแนน 1–100 • เดินเชียร์ด้วย WASD • ลุ้น Jackpot!
+            ทายคะแนน 1–100 • ลุ้น Jackpot!
           </div>
         </aside>
       </main>

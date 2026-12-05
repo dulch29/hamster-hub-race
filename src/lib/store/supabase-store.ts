@@ -76,6 +76,10 @@ interface DbBet {
 }
 
 export class SupabaseGameStore implements GameStore {
+  async updateJudgeScore(teamId: string, score: number): Promise<void> {
+    await this.adminRequest({ action: "judge_score", teamId, score });
+    this.scheduleRefresh();
+  }
   async deleteQueuedSet(teamIds: string[]): Promise<void> {
     await this.adminRequest({ action: "delete_queued_set", teamIds });
     this.scheduleRefresh();

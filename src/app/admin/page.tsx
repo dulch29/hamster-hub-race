@@ -1,6 +1,7 @@
 "use client";
 
 import { RewardsAdmin } from "@/components/admin/RewardsAdmin";
+import { JudgeScoreAdmin } from "@/components/admin/JudgeScoreAdmin";
 
 import * as React from "react";
 import Link from "next/link";
@@ -623,6 +624,7 @@ export default function AdminPage() {
 
         {/* Live Leaderboards Preview */}
         <LeaderboardTabs teams={snapshot.teams} players={snapshot.players} />
+        <JudgeScoreAdmin store={store} snapshot={snapshot} />
       </main>
     </div>
   );
