@@ -45,11 +45,14 @@ type BroadcastPayload =
 export class LocalGameStore implements GameStore {
   async resetTeamQueue(): Promise<void> {
     const snapshot = this.readSnapshot();
-    const started = new Set(snapshot.rounds.map((round) => round.teamId));
-    const removed = new Set(snapshot.teams.filter((team) => team.judgeScore === null && !started.has(team.id)).map((team) => team.id));
-    snapshot.teams = snapshot.teams.filter((team) => !removed.has(team.id));
-    snapshot.coinAdjustments = snapshot.coinAdjustments.filter((entry) => entry.target.kind !== "team" || !removed.has(entry.target.teamId));
-    snapshot.ticketAdjustments = snapshot.ticketAdjustments.filter((entry) => entry.target.kind !== "team" || !removed.has(entry.target.teamId));
+    for (const timer of this.revealTimers.values()) clearTimeout(timer);
+    this.revealTimers.clear();
+    snapshot.teams = [];
+    snapshot.rounds = [];
+    snapshot.bets = [];
+    snapshot.activeRoundId = null;
+    snapshot.coinAdjustments = snapshot.coinAdjustments.filter((entry) => entry.target.kind === "player");
+    snapshot.ticketAdjustments = snapshot.ticketAdjustments.filter((entry) => entry.target.kind === "player");
     this.writeSnapshot(snapshot);
   }
   async updateJudgeScore(teamId: string, score: number): Promise<void> {

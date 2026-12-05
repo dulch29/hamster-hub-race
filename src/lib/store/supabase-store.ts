@@ -78,6 +78,8 @@ interface DbBet {
 export class SupabaseGameStore implements GameStore {
   async resetTeamQueue(): Promise<void> {
     await this.adminRequest({ action: "reset_team_queue" });
+    for (const timer of this.settleTimers) clearTimeout(timer);
+    this.settleTimers.clear();
     this.scheduleRefresh();
   }
   async updateJudgeScore(teamId: string, score: number): Promise<void> {
