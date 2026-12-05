@@ -11,7 +11,6 @@ import {
   Gamepad2,
   Monitor,
   Pencil,
-  Shield,
   Trophy,
   Volume2,
   VolumeX,
@@ -251,14 +250,6 @@ export const ArcadeNav = React.memo(function ArcadeNav({
                 className="inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
               >
                 <Monitor className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/admin"
-                onClick={() => playUiSnap()}
-                title="Staff Admin Console"
-                className="inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-              >
-                <Shield className="h-4 w-4" />
               </Link>
             </div>
           </div>

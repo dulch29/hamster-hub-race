@@ -30,6 +30,18 @@ export async function POST(request: NextRequest) {
     const database = adminDatabase();
     let name: string;
     let args: Record<string, unknown>;
+    if (body.action === "delete_queued_set") {
+      if (!Array.isArray(body.teamIds) || body.teamIds.length < 1 || body.teamIds.length > 4 || body.teamIds.some((id: unknown) => typeof id !== "string" || !id)) throw new Error("Invalid set");
+      const teams = await database.from("teams").select("id,judge_score").in("id", body.teamIds);
+      if (teams.error) throw new Error(teams.error.message);
+      if (teams.data.length !== new Set(body.teamIds).size || teams.data.some((team) => team.judge_score !== null)) throw new Error("ไม่พบทีม หรือ Set นี้มีผลคะแนนแล้ว");
+      const rounds = await database.from("rounds").select("id").in("team_id", body.teamIds).limit(1);
+      if (rounds.error) throw new Error(rounds.error.message);
+      if (rounds.data.length) throw new Error("ลบได้เฉพาะ Set ที่ยังไม่เคยเริ่มแข่ง");
+      const deleted = await database.from("teams").delete().in("id", body.teamIds);
+      if (deleted.error) throw new Error(deleted.error.message);
+      return NextResponse.json({ ok: true });
+    }
     if (body.action === "coins") {
       validateDelta(body.delta);
       const kind = body.target?.kind;

@@ -76,6 +76,10 @@ interface DbBet {
 }
 
 export class SupabaseGameStore implements GameStore {
+  async deleteQueuedSet(teamIds: string[]): Promise<void> {
+    await this.adminRequest({ action: "delete_queued_set", teamIds });
+    this.scheduleRefresh();
+  }
   private async adminRequest<T>(body?: object): Promise<T> {
     const response = await fetch("/api/admin/adjustments", body ? {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),

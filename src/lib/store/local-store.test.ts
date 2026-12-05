@@ -14,6 +14,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("local admin rewards", () => {
+  it("deletes only queued teams and protects teams with rounds", async () => {
+    const store = new LocalGameStore();
+    await store.addTeam("Keep", "webapp");
+    await store.addTeam("Duplicate", "webapp");
+    const [keep, duplicate] = (await store.getSnapshot()).teams;
+    await store.deleteQueuedSet([duplicate.id]);
+    expect((await store.getSnapshot()).teams.map((team) => team.id)).toEqual([keep.id]);
+    await store.openSet([keep.id], 1);
+    await expect(store.deleteQueuedSet([keep.id])).rejects.toThrow();
+    expect((await store.getSnapshot()).teams).toHaveLength(1);
+  });
   it("adjusts both wallets, keeps private history, and reports actual removals", async () => {
     const store = new LocalGameStore();
     const playerId = await store.joinPlayer("Ham", "webapp");

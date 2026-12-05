@@ -43,6 +43,18 @@ type BroadcastPayload =
   | { type: "COUNTDOWN"; countdown: CountdownEvent };
 
 export class LocalGameStore implements GameStore {
+  async deleteQueuedSet(teamIds: string[]): Promise<void> {
+    const snapshot = this.readSnapshot();
+    const ids = new Set(teamIds);
+    if (!ids.size) throw new Error("ไม่พบทีมใน Set");
+    if (snapshot.rounds.some((round) => ids.has(round.teamId)) || snapshot.teams.some((team) => ids.has(team.id) && team.judgeScore !== null)) {
+      throw new Error("ลบได้เฉพาะ Set ที่ยังไม่เคยเริ่มแข่ง");
+    }
+    snapshot.teams = snapshot.teams.filter((team) => !ids.has(team.id));
+    snapshot.coinAdjustments = snapshot.coinAdjustments.filter((entry) => entry.target.kind !== "team" || !ids.has(entry.target.teamId));
+    snapshot.ticketAdjustments = snapshot.ticketAdjustments.filter((entry) => entry.target.kind !== "team" || !ids.has(entry.target.teamId));
+    this.writeSnapshot(snapshot);
+  }
   readonly mode = "local" as const;
   private listeners = new Set<StoreListener>();
   private cheerListeners = new Set<CheerListener>();

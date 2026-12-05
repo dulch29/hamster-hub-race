@@ -37,6 +37,21 @@ export default function AdminPage() {
   const [bulkText, setBulkText] = React.useState("");
   const [scoresByRound, setScoresByRound] = React.useState<Record<string, number>>({});
   const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
+  const actionPending = React.useRef(false);
+  const [actionBusy, setActionBusy] = React.useState(false);
+
+  async function runAdminAction(action: () => Promise<void>) {
+    if (actionPending.current) return;
+    actionPending.current = true;
+    setActionBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      flashStatus(error instanceof Error ? error.message : "ดำเนินการไม่สำเร็จ");
+    } finally {
+      setTimeout(() => { actionPending.current = false; setActionBusy(false); }, 700);
+    }
+  }
 
   React.useEffect(() => {
     let active = true;
@@ -114,9 +129,11 @@ export default function AdminPage() {
   const handleAddTeam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTeamName.trim()) return;
+    await runAdminAction(async () => {
     await store.addTeam(newTeamName, newTeamTrack);
     setNewTeamName("");
     flashStatus("เพิ่มทีมเรียบร้อยแล้ว");
+    });
   };
 
   const parseTrackToken = (raw?: string): TrackId => {
@@ -146,9 +163,11 @@ export default function AdminPage() {
       .filter((e) => e.name.length > 0);
 
     if (entries.length === 0) return;
+    await runAdminAction(async () => {
     await store.bulkAddTeams(entries);
     setBulkText("");
     flashStatus(`นำเข้า ${entries.length} ทีมเรียบร้อยแล้ว`);
+    });
   };
 
   const handleDownloadCsv = () => {
@@ -447,15 +466,25 @@ export default function AdminPage() {
                           </span>
                           <Button
                             size="sm"
-                            onClick={async () => {
+                            disabled={actionBusy}
+                            onClick={() => runAdminAction(async () => {
                               await store.openSet(teamIds, setItem.setNumber);
                               flashStatus(
                                 `เปิดรับแทง SET #${setItem.setNumber} ทั้ง ${teamIds.length} สายแล้ว!`
                               );
-                            }}
+                            })}
                           >
                             <Play className="h-3.5 w-3.5" />
                             Start Set #{setItem.setNumber}
+                          </Button>
+                          <Button size="sm" variant="destructive" disabled={actionBusy || snapshot.rounds.some((round) => teamIds.includes(round.teamId))}
+                            onClick={() => runAdminAction(async () => {
+                              const names = teamIds.map((id) => teamById.get(id)?.name).join("\n");
+                              if (!window.confirm(`ลบ SET #${setItem.setNumber} และทีมต่อไปนี้?\n${names}\nลบแล้วกู้คืนไม่ได้`)) return;
+                              await store.deleteQueuedSet(teamIds);
+                              flashStatus(`ลบ SET #${setItem.setNumber} แล้ว`);
+                            })}>
+                            ลบ Set
                           </Button>
                         </div>
 
@@ -547,10 +576,11 @@ export default function AdminPage() {
 
               <Button
                 variant="outline"
-                onClick={async () => {
+                disabled={actionBusy}
+                onClick={() => runAdminAction(async () => {
                   await store.loadSampleTeams();
                   flashStatus("โหลดทีมตัวอย่าง 18 ทีมเรียบร้อย");
-                }}
+                })}
               >
                 โหลดทีมตัวอย่าง 18 ทีม (สำหรับทดสอบ Top 15)
               </Button>
