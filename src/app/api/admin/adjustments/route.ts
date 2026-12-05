@@ -57,7 +57,11 @@ export async function POST(request: NextRequest) {
       if (deleted.error) throw new Error(deleted.error.message);
       return NextResponse.json({ ok: true });
     }
-    if (body.action === "coins") {
+    if (body.action === "track_enabled") {
+      if (!["unity_3d", "unity_2d", "webapp", "roblox", "portfolio"].includes(body.trackId) || typeof body.enabled !== "boolean") throw new Error("Invalid track");
+      name = "admin_set_track_enabled";
+      args = { p_track: body.trackId, p_enabled: body.enabled };
+    } else if (body.action === "coins") {
       validateDelta(body.delta);
       const kind = body.target?.kind;
       const id = kind === "player" ? body.target.playerId : body.target?.teamId;

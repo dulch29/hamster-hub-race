@@ -2,6 +2,7 @@
 
 import { RewardsAdmin } from "@/components/admin/RewardsAdmin";
 import { JudgeScoreAdmin } from "@/components/admin/JudgeScoreAdmin";
+import { TrackAdmin } from "@/components/admin/TrackAdmin";
 
 import * as React from "react";
 import Link from "next/link";
@@ -24,6 +25,7 @@ const PIN_SESSION_KEY = "hamsterhub_admin_unlocked";
 
 export default function AdminPage() {
   const { store, snapshot, countdownSecondsLeft, activeRounds } = useGameStore();
+  const enabledTracks = TRACKS.filter((track) => !(snapshot.disabledTrackIds ?? []).includes(track.id));
   const lockTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null
@@ -35,6 +37,9 @@ export default function AdminPage() {
 
   const [newTeamName, setNewTeamName] = React.useState("");
   const [newTeamTrack, setNewTeamTrack] = React.useState<TrackId>("unity_3d");
+  React.useEffect(() => {
+    if (enabledTracks.length && !enabledTracks.some((track) => track.id === newTeamTrack)) setNewTeamTrack(enabledTracks[0].id);
+  }, [snapshot.disabledTrackIds, newTeamTrack]);
   const [bulkText, setBulkText] = React.useState("");
   const [scoresByRound, setScoresByRound] = React.useState<Record<string, number>>({});
   const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
@@ -191,8 +196,8 @@ export default function AdminPage() {
   };
 
   const teamSets = React.useMemo(
-    () => buildTeamSets(snapshot.teams),
-    [snapshot.teams]
+    () => buildTeamSets(snapshot.teams.filter((team) => !(snapshot.disabledTrackIds ?? []).includes(team.trackId))),
+    [snapshot.teams, snapshot.disabledTrackIds]
   );
   const teamById = React.useMemo(() => {
     const map = new Map<string, Team>();
@@ -273,6 +278,7 @@ export default function AdminPage() {
 
       <main className="mx-auto max-w-6xl p-4 sm:p-6 flex flex-col gap-6">
         <RewardsAdmin store={store} snapshot={snapshot} />
+        <TrackAdmin store={store} snapshot={snapshot} />
         {statusMsg && (
           <div className="rounded-md border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-medium text-primary">
             {statusMsg}
@@ -453,7 +459,7 @@ export default function AdminPage() {
                 </div>
                 <div className="flex flex-col gap-2.5 max-h-72 overflow-y-auto pr-1">
                   {teamSets.map((setItem) => {
-                    const teamIds = TRACKS.map((t) => setItem.teams[t.id]?.id).filter(
+                    const teamIds = enabledTracks.map((t) => setItem.teams[t.id]?.id).filter(
                       Boolean
                     ) as string[];
 
@@ -464,7 +470,7 @@ export default function AdminPage() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-black text-primary">
-                            SET #{setItem.setNumber} ({teamIds.length}/{TRACKS.length} สาย)
+                            SET #{setItem.setNumber} ({teamIds.length}/{enabledTracks.length} สาย)
                           </span>
                           <Button
                             size="sm"
@@ -491,7 +497,7 @@ export default function AdminPage() {
                         </div>
 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          {TRACKS.map((tr) => {
+                          {enabledTracks.map((tr) => {
                             const tm = setItem.teams[tr.id];
                             return (
                               <div
@@ -541,7 +547,7 @@ export default function AdminPage() {
                     className="h-10 rounded-md border border-border bg-background px-2 text-sm"
                     aria-label="สายของทีม"
                   >
-                    {TRACKS.map((t) => (
+                    {enabledTracks.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name}
                       </option>

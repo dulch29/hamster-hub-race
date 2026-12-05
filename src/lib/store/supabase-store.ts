@@ -76,6 +76,10 @@ interface DbBet {
 }
 
 export class SupabaseGameStore implements GameStore {
+  async setTrackEnabled(trackId: TrackId, enabled: boolean): Promise<void> {
+    await this.adminRequest({ action: "track_enabled", trackId, enabled });
+    this.scheduleRefresh();
+  }
   async resetTeamQueue(): Promise<void> {
     await this.adminRequest({ action: "reset_team_queue" });
     for (const timer of this.settleTimers) clearTimeout(timer);
@@ -136,11 +140,12 @@ export class SupabaseGameStore implements GameStore {
   }
 
   async getSnapshot(): Promise<GameSnapshot> {
-    const [teamsRes, playersRes, roundsRes, betsRes] = await Promise.all([
+    const [teamsRes, playersRes, roundsRes, betsRes, tracksRes] = await Promise.all([
       this.client.from("teams").select("*").order("order_index", { ascending: true }),
       this.client.from("players").select("*").order("coins", { ascending: false }),
       this.client.from("rounds").select("*").order("opened_at", { ascending: true }),
       this.client.from("bets").select("*"),
+      this.client.from("track_settings").select("track_id,enabled"),
     ]);
 
     const teams: Team[] = ((teamsRes.data ?? []) as DbTeam[]).map((t) => ({
@@ -199,6 +204,7 @@ export class SupabaseGameStore implements GameStore {
       activeRoundId: activeRound?.id ?? null,
       coinAdjustments: [],
       ticketAdjustments: [],
+      disabledTrackIds: ((tracksRes.data ?? []) as { track_id: TrackId; enabled: boolean }[]).filter((track) => track.enabled === false).map((track) => track.track_id),
     };
   }
 
@@ -238,6 +244,7 @@ export class SupabaseGameStore implements GameStore {
     if (!this.channel) {
       this.channel = this.client
         .channel("hamsterhub-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "track_settings" }, () => this.scheduleRefresh())
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "teams" },

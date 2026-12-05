@@ -6,6 +6,7 @@ export type CrowdListener = (crowd: CrowdState) => void;
 export type CountdownListener = (countdown: CountdownEvent) => void;
 
 export interface GameStore {
+  setTrackEnabled(trackId: TrackId, enabled: boolean): Promise<void>;
   resetTeamQueue(): Promise<void>;
   updateJudgeScore(teamId: string, score: number): Promise<void>;
   deleteQueuedSet(teamIds: string[]): Promise<void>;
@@ -73,6 +74,7 @@ export const SAMPLE_TEAMS: Array<{ name: string; trackId: TrackId }> = [
 
 export function createEmptySnapshot(): GameSnapshot {
   return {
+    disabledTrackIds: [],
     coinAdjustments: [],
     ticketAdjustments: [],
     teams: [],

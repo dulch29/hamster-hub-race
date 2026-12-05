@@ -164,6 +164,7 @@ export default function StagePage() {
             <div>
               <HamsterRaceTrack
                 positions={positions}
+                disabledTrackIds={snapshot.disabledTrackIds}
                 cheers={cheers}
                 variant="stage"
                 activeTrackId={activeTeam?.trackId ?? null}

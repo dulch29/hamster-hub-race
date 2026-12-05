@@ -34,6 +34,7 @@ export const HamsterRaceTrack = React.memo(function HamsterRaceTrack({
   roundStatus,
   winningTeamName,
   overdrive = false,
+  disabledTrackIds = [],
 }: {
   positions: Record<TrackId, TrackRacePosition>;
   cheers: CheerEvent[];
@@ -44,6 +45,7 @@ export const HamsterRaceTrack = React.memo(function HamsterRaceTrack({
   roundStatus?: RoundStatus | null;
   winningTeamName?: string | null;
   overdrive?: boolean;
+  disabledTrackIds?: TrackId[];
 }) {
   const isStage = variant === "stage";
   const laneMeasureRef = React.useRef<HTMLDivElement | null>(null);
@@ -73,6 +75,7 @@ export const HamsterRaceTrack = React.memo(function HamsterRaceTrack({
     let bestId: TrackId | null = null;
     let bestSeg = 0;
     for (const track of TRACKS) {
+      if (disabledTrackIds.includes(track.id)) continue;
       const seg = positions[track.id]?.segment ?? 0;
       if (seg > bestSeg) {
         bestSeg = seg;
@@ -80,7 +83,7 @@ export const HamsterRaceTrack = React.memo(function HamsterRaceTrack({
       }
     }
     return bestId;
-  }, [positions]);
+  }, [positions, disabledTrackIds]);
 
   const roundByTeamId = React.useMemo(() => {
     const map = new Map<string, Round>();
@@ -143,7 +146,7 @@ export const HamsterRaceTrack = React.memo(function HamsterRaceTrack({
       {/* Dark Carbon Asphalt Marathon Course (No 1-10 Grid Clutter) */}
       <div className="relative marathon-asphalt">
         <div className="flex flex-col divide-y-2 divide-[#2e3140]/80">
-          {TRACKS.map((track, laneIdx) => {
+          {TRACKS.filter((track) => !disabledTrackIds.includes(track.id)).map((track, laneIdx) => {
             const pos = positions[track.id] ?? {
               trackId: track.id,
               segment: 0,

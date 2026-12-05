@@ -14,6 +14,29 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("local admin rewards", () => {
+  it("toggles tracks without deleting players or balances and rejects disabled joins", async () => {
+    const store = new LocalGameStore();
+    const playerId = await store.joinPlayer("Ham", "portfolio");
+    await store.adjustCoins({ kind: "player", playerId }, 50);
+    await store.setTrackEnabled("portfolio", false);
+    expect((await store.getSnapshot()).disabledTrackIds).toContain("portfolio");
+    expect((await store.getSnapshot()).players[0].coins).toBe(150);
+    await expect(store.joinPlayer("New", "portfolio")).rejects.toThrow();
+    await expect(store.addTeam("Hidden", "portfolio")).rejects.toThrow();
+    await store.setTrackEnabled("portfolio", true);
+    expect((await store.getSnapshot()).disabledTrackIds).not.toContain("portfolio");
+    await store.setTrackEnabled("portfolio", false);
+    await store.setTrackEnabled("roblox", false);
+    await store.setTrackEnabled("webapp", false);
+    await store.setTrackEnabled("unity_2d", false);
+    await expect(store.setTrackEnabled("unity_3d", false)).rejects.toThrow();
+  });
+  it("prevents disabling a track during an active round", async () => {
+    const store = new LocalGameStore();
+    await store.addTeam("Team", "webapp");
+    await store.openSet([(await store.getSnapshot()).teams[0].id], 1);
+    await expect(store.setTrackEnabled("webapp", false)).rejects.toThrow();
+  });
   it("supports portfolio players and teams", async () => {
     const store = new LocalGameStore();
     const playerId = await store.joinPlayer("Portfolio Ham", "portfolio");

@@ -150,6 +150,7 @@ export interface CountdownEvent {
 }
 
 export interface GameSnapshot {
+  disabledTrackIds: TrackId[];
   coinAdjustments: CoinAdjustment[];
   ticketAdjustments: TicketAdjustment[];
   teams: Team[];

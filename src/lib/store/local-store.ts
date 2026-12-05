@@ -43,6 +43,20 @@ type BroadcastPayload =
   | { type: "COUNTDOWN"; countdown: CountdownEvent };
 
 export class LocalGameStore implements GameStore {
+  async setTrackEnabled(trackId: TrackId, enabled: boolean): Promise<void> {
+    const snapshot = this.readSnapshot();
+    const { TRACKS } = await import("@/types/game");
+    if (!TRACKS.some((track) => track.id === trackId)) throw new Error("ไม่พบสาย");
+    const disabled = new Set(snapshot.disabledTrackIds);
+    if (enabled) disabled.delete(trackId);
+    else {
+      if (TRACKS.filter((track) => !disabled.has(track.id)).length <= 1 && !disabled.has(trackId)) throw new Error("ต้องเปิดอย่างน้อย 1 สาย");
+      if (snapshot.rounds.some((round) => snapshot.teams.some((team) => team.id === round.teamId && team.trackId === trackId) && ["open", "locked", "revealing"].includes(round.status))) throw new Error("กรุณาจบรอบของสายนี้ก่อนปิด");
+      disabled.add(trackId);
+    }
+    snapshot.disabledTrackIds = [...disabled];
+    this.writeSnapshot(snapshot);
+  }
   async resetTeamQueue(): Promise<void> {
     const snapshot = this.readSnapshot();
     for (const timer of this.revealTimers.values()) clearTimeout(timer);
@@ -123,6 +137,7 @@ export class LocalGameStore implements GameStore {
       snapshot.teams = snapshot.teams.map((team) => ({ ...team, coins: team.coins ?? 0, ticketOverride: team.ticketOverride ?? null }));
       snapshot.players = snapshot.players.map((player) => ({ ...player, tickets: player.tickets ?? 0 }));
       snapshot.coinAdjustments ??= [];
+      snapshot.disabledTrackIds ??= [];
       snapshot.ticketAdjustments ??= [];
       return snapshot;
     } catch {
@@ -231,6 +246,7 @@ export class LocalGameStore implements GameStore {
   }
 
   async joinPlayer(nickname: string, trackId: TrackId): Promise<string> {
+    if (this.readSnapshot().disabledTrackIds.includes(trackId)) throw new Error("สายนี้ปิดอยู่");
     const clean = nickname.trim().slice(0, 24);
     if (!clean) throw new Error("กรุณาใส่ชื่อเล่นก่อนเข้าเล่น");
 
@@ -357,6 +373,7 @@ export class LocalGameStore implements GameStore {
   }
 
   async addTeam(name: string, trackId: TrackId): Promise<void> {
+    if (this.readSnapshot().disabledTrackIds.includes(trackId)) throw new Error("สายนี้ปิดอยู่");
     const clean = name.trim();
     if (!clean) return;
     const snap = this.readSnapshot();
@@ -377,6 +394,7 @@ export class LocalGameStore implements GameStore {
     entries: Array<{ name: string; trackId: TrackId }>
   ): Promise<void> {
     const snap = this.readSnapshot();
+    if (entries.some((entry) => snap.disabledTrackIds.includes(entry.trackId))) throw new Error("มีทีมในสายที่ปิดอยู่");
     let idx = snap.teams.length;
     for (const entry of entries) {
       const clean = entry.name.trim();
@@ -404,6 +422,7 @@ export class LocalGameStore implements GameStore {
 
   async openSet(teamIds: string[], setNumber: number): Promise<void> {
     const snap = this.readSnapshot();
+    if (snap.teams.some((team) => teamIds.includes(team.id) && snap.disabledTrackIds.includes(team.trackId))) throw new Error("มีทีมในสายที่ปิดอยู่");
     const validIds = teamIds.filter((id) =>
       snap.teams.some((t) => t.id === id)
     );

@@ -44,6 +44,10 @@ export default function PlayerPage() {
 
   const [nickname, setNickname] = React.useState("");
   const [selectedTrack, setSelectedTrack] = React.useState<TrackId>("unity_3d");
+  const enabledTracks = TRACKS.filter((track) => !(snapshot.disabledTrackIds ?? []).includes(track.id));
+  React.useEffect(() => {
+    if (enabledTracks.length && !enabledTracks.some((track) => track.id === selectedTrack)) setSelectedTrack(enabledTracks[0].id);
+  }, [snapshot.disabledTrackIds, selectedTrack]);
   const [joinStatus, setJoinStatus] = React.useState<
     "idle" | "loading" | "success"
   >("idle");
@@ -168,6 +172,7 @@ export default function PlayerPage() {
         >
           <HamsterRaceTrack
             positions={positions}
+            disabledTrackIds={snapshot.disabledTrackIds}
             cheers={cheers}
             variant="compact"
             activeTrackId={activeTeam?.trackId ?? null}
@@ -238,9 +243,9 @@ export default function PlayerPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-bold">เลือกสายของคุณ ({TRACKS.length} สาย)</span>
+              <span className="text-sm font-bold">เลือกสายของคุณ ({enabledTracks.length} สาย)</span>
               <div className="grid grid-cols-2 gap-2.5">
-                {TRACKS.map((t) => {
+                {enabledTracks.map((t) => {
                   const selected = selectedTrack === t.id;
                   return (
                     <button
