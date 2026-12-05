@@ -14,6 +14,24 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("local admin rewards", () => {
+  it("resets queued teams while preserving players, wallets, tickets and started rounds", async () => {
+    const store = new LocalGameStore();
+    const playerId = await store.joinPlayer("Ham", "webapp");
+    await store.adjustCoins({ kind: "player", playerId }, 50);
+    await store.adjustPlayerTickets(playerId, 3);
+    await store.addTeam("Started", "webapp");
+    await store.addTeam("Queued", "unity_3d");
+    const teamId = (await store.getSnapshot()).teams[0].id;
+    await store.openSet([teamId], 1);
+    const before = await store.getSnapshot();
+    await store.resetTeamQueue();
+    const after = await store.getSnapshot();
+    expect(after.players).toEqual(before.players);
+    expect(after.rounds).toEqual(before.rounds);
+    expect(after.bets).toEqual(before.bets);
+    expect(after.teams.map((team) => team.id)).toEqual([teamId]);
+    expect(after.players[0]).toMatchObject({ coins: 150, tickets: 3 });
+  });
   it("corrects leaderboard scores without changing historical bets or balances", async () => {
     const store = new LocalGameStore();
     await store.addTeam("Team", "webapp");

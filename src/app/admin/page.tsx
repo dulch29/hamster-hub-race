@@ -602,7 +602,16 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div className="border-t border-border pt-4">
+              <div className="border-t border-border pt-4 space-y-3">
+                <Button variant="outline" size="sm" className="w-full" disabled={actionBusy}
+                  onClick={() => runAdminAction(async () => {
+                    if (!window.confirm("ล้างคิวทีมที่ยังไม่เคยเริ่มแข่งทั้งหมด? ผู้เล่น เหรียญ ตั๋ว และผลรอบที่เล่นแล้วจะยังอยู่")) return;
+                    await store.resetTeamQueue();
+                    flashStatus("รีเซ็ตคิวทีมแล้ว ผู้เล่นและเหรียญยังอยู่ครบ");
+                  })}>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset คิวทีม (เก็บผู้เล่นและเหรียญ)
+                </Button>
                 <Button
                   variant="destructive"
                   size="sm"

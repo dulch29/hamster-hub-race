@@ -30,6 +30,19 @@ export async function POST(request: NextRequest) {
     const database = adminDatabase();
     let name: string;
     let args: Record<string, unknown>;
+    if (body.action === "reset_team_queue") {
+      const teams = await database.from("teams").select("id").is("judge_score", null);
+      if (teams.error) throw new Error(teams.error.message);
+      const rounds = await database.from("rounds").select("team_id");
+      if (rounds.error) throw new Error(rounds.error.message);
+      const started = new Set(rounds.data.map((round) => round.team_id));
+      const ids = teams.data.filter((team) => !started.has(team.id)).map((team) => team.id);
+      if (ids.length) {
+        const deleted = await database.from("teams").delete().in("id", ids).is("judge_score", null);
+        if (deleted.error) throw new Error(deleted.error.message);
+      }
+      return NextResponse.json({ ok: true });
+    }
     if (body.action === "judge_score") {
       if (typeof body.teamId !== "string" || !body.teamId || !Number.isInteger(body.score) || body.score < 1 || body.score > 100) throw new Error("คะแนนต้องเป็นจำนวนเต็ม 1–100");
       const rounds = await database.from("rounds").select("id").eq("team_id", body.teamId).in("status", ["open", "locked", "revealing"]).limit(1);

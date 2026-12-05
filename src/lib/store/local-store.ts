@@ -43,6 +43,15 @@ type BroadcastPayload =
   | { type: "COUNTDOWN"; countdown: CountdownEvent };
 
 export class LocalGameStore implements GameStore {
+  async resetTeamQueue(): Promise<void> {
+    const snapshot = this.readSnapshot();
+    const started = new Set(snapshot.rounds.map((round) => round.teamId));
+    const removed = new Set(snapshot.teams.filter((team) => team.judgeScore === null && !started.has(team.id)).map((team) => team.id));
+    snapshot.teams = snapshot.teams.filter((team) => !removed.has(team.id));
+    snapshot.coinAdjustments = snapshot.coinAdjustments.filter((entry) => entry.target.kind !== "team" || !removed.has(entry.target.teamId));
+    snapshot.ticketAdjustments = snapshot.ticketAdjustments.filter((entry) => entry.target.kind !== "team" || !removed.has(entry.target.teamId));
+    this.writeSnapshot(snapshot);
+  }
   async updateJudgeScore(teamId: string, score: number): Promise<void> {
     if (!Number.isInteger(score) || score < 1 || score > 100) throw new Error("คะแนนต้องเป็นจำนวนเต็ม 1–100");
     const snapshot = this.readSnapshot();
