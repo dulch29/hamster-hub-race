@@ -1,5 +1,7 @@
 "use client";
 
+import { TicketBadge } from "@/components/tickets/TicketBadge";
+
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -105,9 +107,9 @@ export const ArcadeNav = React.memo(function ArcadeNav({
   return (
     <>
       <header className="sticky top-0 z-30 border-b-2 border-[#2b3040] bg-[#090a0d] shadow-[0_4px_0_#050608] zzz-stripes">
-        <div className="mx-auto max-w-6xl px-4 h-14 flex items-center justify-between gap-3">
+        <div className="mx-auto max-w-6xl px-4 min-h-14 flex flex-wrap items-center justify-between gap-2 py-2 lg:h-14 lg:flex-nowrap lg:gap-3 lg:py-0">
           {/* Brand + Primary Player Tabs */}
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex w-full items-center justify-between gap-2 min-w-0 lg:w-auto lg:gap-3">
             <Link
               href="/"
               onClick={() => playUiSnap()}
@@ -126,6 +128,7 @@ export const ArcadeNav = React.memo(function ArcadeNav({
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-label={item.label}
                     onClick={() => playUiSnap()}
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-black transition-[transform,background-color,border-color] duration-100 whitespace-nowrap border-2 active:translate-y-[1px]",
@@ -135,7 +138,7 @@ export const ArcadeNav = React.memo(function ArcadeNav({
                     )}
                   >
                     <Icon className="h-3.5 w-3.5" />
-                    <span>{item.label}</span>
+                    <span className="hidden min-[380px]:inline">{item.label}</span>
                   </Link>
                 );
               })}
@@ -143,7 +146,7 @@ export const ArcadeNav = React.memo(function ArcadeNav({
           </div>
 
           {/* Right: RPG Player Wallet + Edit Nickname + Animated Coin Delta + Mute */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto lg:flex-nowrap lg:shrink-0">
             {currentPlayer && (
               <>
                 {track && (
@@ -189,6 +192,7 @@ export const ArcadeNav = React.memo(function ArcadeNav({
                   </Badge>
                 )}
 
+                <TicketBadge key={currentPlayer.id} count={currentPlayer.tickets ?? 0} overlay />
                 <div className="relative">
                   <div
                     key={coinBumpKey}

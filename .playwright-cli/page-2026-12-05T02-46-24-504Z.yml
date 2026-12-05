@@ -1,0 +1,350 @@
+- generic [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - banner [ref=f1e13]:
+      - generic [ref=f1e14]:
+        - generic [ref=f1e15]: Hamster Hub Admin
+        - generic [ref=f1e16]: Local Multi-Tab Demo
+      - generic [ref=f1e17]:
+        - link "Arena (/)" [ref=f1e18] [cursor=pointer]:
+          - /url: /
+        - link "Leaderboard" [ref=f1e19] [cursor=pointer]:
+          - /url: /leaderboard
+        - link "Stage (/stage)" [ref=f1e20] [cursor=pointer]:
+          - /url: /stage
+    - main [ref=f1e21]:
+      - region "Coins and tickets" [ref=f1e22]:
+        - generic [ref=f1e23]:
+          - heading "Coin Adjust" [level=2] [ref=f1e25]
+          - generic [ref=f1e26]:
+            - tablist [ref=f1e28]:
+              - tab "ผู้เล่น" [selected] [ref=f1e29] [cursor=pointer]
+              - tab "ทีมนำเสนอ" [ref=f1e30] [cursor=pointer]
+            - textbox "Search coin targets" [ref=f1e31]:
+              - /placeholder: ค้นหา…
+            - paragraph [ref=f1e33]: ยังไม่มีผู้เล่นหรือทีม
+            - generic [ref=f1e34]:
+              - text: จำนวน
+              - spinbutton "จำนวน" [ref=f1e35]: "50"
+            - generic [ref=f1e36]:
+              - text: เหตุผล (Admin only, optional)
+              - textbox "เหตุผล (Admin only, optional)" [ref=f1e37]
+            - generic [ref=f1e38]:
+              - button "Remove" [disabled]
+              - button "Add" [disabled]
+            - heading "ประวัติ (100 ล่าสุด)" [level=3] [ref=f1e40]
+        - generic [ref=f1e41]:
+          - heading "Tickets" [level=2] [ref=f1e43]
+          - generic [ref=f1e44]:
+            - tablist [ref=f1e46]:
+              - tab "ผู้เล่น" [selected] [ref=f1e47] [cursor=pointer]
+              - tab "ทีมนำเสนอ" [ref=f1e48] [cursor=pointer]
+            - paragraph [ref=f1e50]: ยังไม่มีผู้เล่นหรือทีม
+      - generic [ref=f1e116]: โหลดทีมตัวอย่าง 18 ทีมเรียบร้อย
+      - generic [ref=f1e51]:
+        - generic [ref=f1e52]:
+          - heading "ควบคุม Set การพรีเซนต์ (เปิดพร้อมกันทั้ง 4 สาย)" [level=2] [ref=f1e54]
+          - generic [ref=f1e55]:
+            - paragraph [ref=f1e56]: ยังไม่มี Set ที่กำลังแข่ง — กด Start Set ด้านล่างเพื่อเปิดรับแทงพร้อมกันทั้ง 4 สาย
+            - generic [ref=f1e57]:
+              - generic [ref=f1e58]: คิว Set ถัดไป (5 Set รอพรีเซนต์)
+              - generic [ref=f1e117]:
+                - generic [ref=f1e118]:
+                  - generic [ref=f1e119]:
+                    - generic [ref=f1e120]: "SET #1 (4/4 สาย)"
+                    - 'button "Start Set #1" [ref=f1e121] [cursor=pointer]'
+                  - generic [ref=f1e124]:
+                    - generic [ref=f1e125]:
+                      - img "Unity 3D" [ref=f1e126]
+                      - generic [ref=f1e127]: CyberHamster 3D
+                    - generic [ref=f1e128]:
+                      - img "Unity 2D" [ref=f1e129]
+                      - generic [ref=f1e130]: PixelPaw Quest
+                    - generic [ref=f1e131]:
+                      - img "WebApp" [ref=f1e132]
+                      - generic [ref=f1e133]: HamVillage Pay
+                    - generic [ref=f1e134]:
+                      - img "Roblox" [ref=f1e135]
+                      - generic [ref=f1e136]: Obby Sunflower
+                - generic [ref=f1e137]:
+                  - generic [ref=f1e138]:
+                    - generic [ref=f1e139]: "SET #2 (4/4 สาย)"
+                    - 'button "Start Set #2" [ref=f1e140] [cursor=pointer]'
+                  - generic [ref=f1e143]:
+                    - generic [ref=f1e144]:
+                      - img "Unity 3D" [ref=f1e145]
+                      - generic [ref=f1e146]: Dungeon Wheel 3D
+                    - generic [ref=f1e147]:
+                      - img "Unity 2D" [ref=f1e148]
+                      - generic [ref=f1e149]: 2D Seed Dash
+                    - generic [ref=f1e150]:
+                      - img "WebApp" [ref=f1e151]
+                      - generic [ref=f1e152]: CampBuddy AI
+                    - generic [ref=f1e153]:
+                      - img "Roblox" [ref=f1e154]
+                      - generic [ref=f1e155]: Tycoon Hamster
+                - generic [ref=f1e156]:
+                  - generic [ref=f1e157]:
+                    - generic [ref=f1e158]: "SET #3 (4/4 สาย)"
+                    - 'button "Start Set #3" [ref=f1e159] [cursor=pointer]'
+                  - generic [ref=f1e162]:
+                    - generic [ref=f1e163]:
+                      - img "Unity 3D" [ref=f1e164]
+                      - generic [ref=f1e165]: VR Hamster Lab
+                    - generic [ref=f1e166]:
+                      - img "Unity 2D" [ref=f1e167]
+                      - generic [ref=f1e168]: Retro Rodent
+                    - generic [ref=f1e169]:
+                      - img "WebApp" [ref=f1e170]
+                      - generic [ref=f1e171]: QueueMaster Web
+                    - generic [ref=f1e172]:
+                      - img "Roblox" [ref=f1e173]
+                      - generic [ref=f1e174]: Blox Arena
+                - generic [ref=f1e175]:
+                  - generic [ref=f1e176]:
+                    - generic [ref=f1e177]: "SET #4 (4/4 สาย)"
+                    - 'button "Start Set #4" [ref=f1e178] [cursor=pointer]'
+                  - generic [ref=f1e181]:
+                    - generic [ref=f1e182]:
+                      - img "Unity 3D" [ref=f1e183]
+                      - generic [ref=f1e184]: MechaFur 3D
+                    - generic [ref=f1e185]:
+                      - img "Unity 2D" [ref=f1e186]
+                      - generic [ref=f1e187]: CheekPouch RPG
+                    - generic [ref=f1e188]:
+                      - img "WebApp" [ref=f1e189]
+                      - generic [ref=f1e190]: NoteHub Live
+                    - generic [ref=f1e191]:
+                      - img "Roblox" [ref=f1e192]
+                      - generic [ref=f1e193]: Escape The Cage
+                - generic [ref=f1e194]:
+                  - generic [ref=f1e195]:
+                    - generic [ref=f1e196]: "SET #5 (2/4 สาย)"
+                    - 'button "Start Set #5" [ref=f1e197] [cursor=pointer]'
+                  - generic [ref=f1e200]:
+                    - generic [ref=f1e201]:
+                      - img "Unity 3D" [ref=f1e202]
+                      - generic [ref=f1e203]: ShaderFur 3D
+                    - generic [ref=f1e204]:
+                      - img "Unity 2D" [ref=f1e205]
+                      - generic [ref=f1e206]: "-"
+                    - generic [ref=f1e207]:
+                      - img "WebApp" [ref=f1e208]
+                      - generic [ref=f1e209]: TinyTracker
+                    - generic [ref=f1e210]:
+                      - img "Roblox" [ref=f1e211]
+                      - generic [ref=f1e212]: "-"
+        - generic [ref=f1e59]:
+          - heading "จัดการทีม & ส่งต่อพี่ pat" [level=2] [ref=f1e61]
+          - generic [ref=f1e62]:
+            - generic [ref=f1e63]:
+              - generic [ref=f1e64]: เพิ่มทีมใหม่
+              - generic [ref=f1e65]:
+                - textbox "เพิ่มทีมใหม่" [ref=f1e66]:
+                  - /placeholder: ชื่อทีม...
+                - combobox "สายของทีม" [ref=f1e67]:
+                  - option "Unity 3D" [selected]
+                  - option "Unity 2D"
+                  - option "WebApp"
+                  - option "Roblox"
+                - button "เพิ่ม" [ref=f1e68] [cursor=pointer]
+            - generic [ref=f1e69]:
+              - generic [ref=f1e70]: "วางรายชื่อหลายทีมทีเดียว (บรรทัดละทีม: ชื่อทีม, สาย)"
+              - 'textbox "วางรายชื่อหลายทีมทีเดียว (บรรทัดละทีม: ชื่อทีม, สาย)" [ref=f1e71]':
+                - /placeholder: "Team Alpha, Unity 3D\nTeam Beta, WebApp\nTeam Gamma, Roblox"
+              - button "นำเข้าทั้งหมด" [disabled]
+            - button "โหลดทีมตัวอย่าง 18 ทีม (สำหรับทดสอบ Top 15)" [active] [ref=f1e72] [cursor=pointer]
+            - generic [ref=f1e73]:
+              - generic [ref=f1e74]: Export Leaderboard วางบูธ HamVillage (ส่งพี่ pat)
+              - generic [ref=f1e75]:
+                - button "Download CSV" [ref=f1e76] [cursor=pointer]
+                - button "Copy Top 15" [ref=f1e80] [cursor=pointer]
+            - button "Reset Event ทั้งหมด" [ref=f1e85] [cursor=pointer]
+      - generic [ref=f1e89]:
+        - heading "Leaderboard" [level=2] [ref=f1e91]
+        - generic [ref=f1e100]:
+          - tablist [ref=f1e101]:
+            - tab "คะแนนกรรมการ (Top 15)" [selected] [ref=f1e102] [cursor=pointer]
+            - tab "เจ้าพ่อบ่อนแฮมสเตอร์" [ref=f1e103] [cursor=pointer]
+          - tabpanel [ref=f1e104]:
+            - generic [ref=f1e213]:
+              - generic [ref=f1e214]:
+                - generic [ref=f1e215]: "-"
+                - img "Unity 3D" [ref=f1e216]
+                - generic [ref=f1e217]:
+                  - generic [ref=f1e218]: CyberHamster 3D
+                  - generic [ref=f1e219]: Unity 3D
+              - generic [ref=f1e220]:
+                - generic [ref=f1e221]: 0 coins
+                - generic [ref=f1e222]: รอผล
+            - generic [ref=f1e223]:
+              - generic [ref=f1e224]:
+                - generic [ref=f1e225]: "-"
+                - img "Unity 2D" [ref=f1e226]
+                - generic [ref=f1e227]:
+                  - generic [ref=f1e228]: PixelPaw Quest
+                  - generic [ref=f1e229]: Unity 2D
+              - generic [ref=f1e230]:
+                - generic [ref=f1e231]: 0 coins
+                - generic [ref=f1e232]: รอผล
+            - generic [ref=f1e233]:
+              - generic [ref=f1e234]:
+                - generic [ref=f1e235]: "-"
+                - img "WebApp" [ref=f1e236]
+                - generic [ref=f1e237]:
+                  - generic [ref=f1e238]: HamVillage Pay
+                  - generic [ref=f1e239]: WebApp
+              - generic [ref=f1e240]:
+                - generic [ref=f1e241]: 0 coins
+                - generic [ref=f1e242]: รอผล
+            - generic [ref=f1e243]:
+              - generic [ref=f1e244]:
+                - generic [ref=f1e245]: "-"
+                - img "Roblox" [ref=f1e246]
+                - generic [ref=f1e247]:
+                  - generic [ref=f1e248]: Obby Sunflower
+                  - generic [ref=f1e249]: Roblox
+              - generic [ref=f1e250]:
+                - generic [ref=f1e251]: 0 coins
+                - generic [ref=f1e252]: รอผล
+            - generic [ref=f1e253]:
+              - generic [ref=f1e254]:
+                - generic [ref=f1e255]: "-"
+                - img "Unity 3D" [ref=f1e256]
+                - generic [ref=f1e257]:
+                  - generic [ref=f1e258]: Dungeon Wheel 3D
+                  - generic [ref=f1e259]: Unity 3D
+              - generic [ref=f1e260]:
+                - generic [ref=f1e261]: 0 coins
+                - generic [ref=f1e262]: รอผล
+            - generic [ref=f1e263]:
+              - generic [ref=f1e264]:
+                - generic [ref=f1e265]: "-"
+                - img "Unity 2D" [ref=f1e266]
+                - generic [ref=f1e267]:
+                  - generic [ref=f1e268]: 2D Seed Dash
+                  - generic [ref=f1e269]: Unity 2D
+              - generic [ref=f1e270]:
+                - generic [ref=f1e271]: 0 coins
+                - generic [ref=f1e272]: รอผล
+            - generic [ref=f1e273]:
+              - generic [ref=f1e274]:
+                - generic [ref=f1e275]: "-"
+                - img "WebApp" [ref=f1e276]
+                - generic [ref=f1e277]:
+                  - generic [ref=f1e278]: CampBuddy AI
+                  - generic [ref=f1e279]: WebApp
+              - generic [ref=f1e280]:
+                - generic [ref=f1e281]: 0 coins
+                - generic [ref=f1e282]: รอผล
+            - generic [ref=f1e283]:
+              - generic [ref=f1e284]:
+                - generic [ref=f1e285]: "-"
+                - img "Roblox" [ref=f1e286]
+                - generic [ref=f1e287]:
+                  - generic [ref=f1e288]: Tycoon Hamster
+                  - generic [ref=f1e289]: Roblox
+              - generic [ref=f1e290]:
+                - generic [ref=f1e291]: 0 coins
+                - generic [ref=f1e292]: รอผล
+            - generic [ref=f1e293]:
+              - generic [ref=f1e294]:
+                - generic [ref=f1e295]: "-"
+                - img "Unity 3D" [ref=f1e296]
+                - generic [ref=f1e297]:
+                  - generic [ref=f1e298]: VR Hamster Lab
+                  - generic [ref=f1e299]: Unity 3D
+              - generic [ref=f1e300]:
+                - generic [ref=f1e301]: 0 coins
+                - generic [ref=f1e302]: รอผล
+            - generic [ref=f1e303]:
+              - generic [ref=f1e304]:
+                - generic [ref=f1e305]: "-"
+                - img "Unity 2D" [ref=f1e306]
+                - generic [ref=f1e307]:
+                  - generic [ref=f1e308]: Retro Rodent
+                  - generic [ref=f1e309]: Unity 2D
+              - generic [ref=f1e310]:
+                - generic [ref=f1e311]: 0 coins
+                - generic [ref=f1e312]: รอผล
+            - generic [ref=f1e313]:
+              - generic [ref=f1e314]:
+                - generic [ref=f1e315]: "-"
+                - img "WebApp" [ref=f1e316]
+                - generic [ref=f1e317]:
+                  - generic [ref=f1e318]: QueueMaster Web
+                  - generic [ref=f1e319]: WebApp
+              - generic [ref=f1e320]:
+                - generic [ref=f1e321]: 0 coins
+                - generic [ref=f1e322]: รอผล
+            - generic [ref=f1e323]:
+              - generic [ref=f1e324]:
+                - generic [ref=f1e325]: "-"
+                - img "Roblox" [ref=f1e326]
+                - generic [ref=f1e327]:
+                  - generic [ref=f1e328]: Blox Arena
+                  - generic [ref=f1e329]: Roblox
+              - generic [ref=f1e330]:
+                - generic [ref=f1e331]: 0 coins
+                - generic [ref=f1e332]: รอผล
+            - generic [ref=f1e333]:
+              - generic [ref=f1e334]:
+                - generic [ref=f1e335]: "-"
+                - img "Unity 3D" [ref=f1e336]
+                - generic [ref=f1e337]:
+                  - generic [ref=f1e338]: MechaFur 3D
+                  - generic [ref=f1e339]: Unity 3D
+              - generic [ref=f1e340]:
+                - generic [ref=f1e341]: 0 coins
+                - generic [ref=f1e342]: รอผล
+            - generic [ref=f1e343]:
+              - generic [ref=f1e344]:
+                - generic [ref=f1e345]: "-"
+                - img "Unity 2D" [ref=f1e346]
+                - generic [ref=f1e347]:
+                  - generic [ref=f1e348]: CheekPouch RPG
+                  - generic [ref=f1e349]: Unity 2D
+              - generic [ref=f1e350]:
+                - generic [ref=f1e351]: 0 coins
+                - generic [ref=f1e352]: รอผล
+            - generic [ref=f1e353]:
+              - generic [ref=f1e354]:
+                - generic [ref=f1e355]: "-"
+                - img "WebApp" [ref=f1e356]
+                - generic [ref=f1e357]:
+                  - generic [ref=f1e358]: NoteHub Live
+                  - generic [ref=f1e359]: WebApp
+              - generic [ref=f1e360]:
+                - generic [ref=f1e361]: 0 coins
+                - generic [ref=f1e362]: รอผล
+            - generic [ref=f1e363]:
+              - generic [ref=f1e364]:
+                - generic [ref=f1e365]: "-"
+                - img "Roblox" [ref=f1e366]
+                - generic [ref=f1e367]:
+                  - generic [ref=f1e368]: Escape The Cage
+                  - generic [ref=f1e369]: Roblox
+              - generic [ref=f1e370]:
+                - generic [ref=f1e371]: 0 coins
+                - generic [ref=f1e372]: รอผล
+            - generic [ref=f1e373]:
+              - generic [ref=f1e374]:
+                - generic [ref=f1e375]: "-"
+                - img "Unity 3D" [ref=f1e376]
+                - generic [ref=f1e377]:
+                  - generic [ref=f1e378]: ShaderFur 3D
+                  - generic [ref=f1e379]: Unity 3D
+              - generic [ref=f1e380]:
+                - generic [ref=f1e381]: 0 coins
+                - generic [ref=f1e382]: รอผล
+            - generic [ref=f1e383]:
+              - generic [ref=f1e384]:
+                - generic [ref=f1e385]: "-"
+                - img "WebApp" [ref=f1e386]
+                - generic [ref=f1e387]:
+                  - generic [ref=f1e388]: TinyTracker
+                  - generic [ref=f1e389]: WebApp
+              - generic [ref=f1e390]:
+                - generic [ref=f1e391]: 0 coins
+                - generic [ref=f1e392]: รอผล
+  - button "Open Next.js Dev Tools" [ref=f1e111] [cursor=pointer]
+  - alert [ref=f1e115]

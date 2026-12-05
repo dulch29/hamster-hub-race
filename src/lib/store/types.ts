@@ -1,4 +1,4 @@
-import { CheerEvent, CheerKind, CountdownEvent, CrowdState, GameSnapshot, TrackId } from "@/types/game";
+import { AdjustTarget, CoinAdjustment, TicketAdjustment, TeamTicketOverride, CheerEvent, CheerKind, CountdownEvent, CrowdState, GameSnapshot, TrackId } from "@/types/game";
 
 export type StoreListener = (snapshot: GameSnapshot) => void;
 export type CheerListener = (cheer: CheerEvent) => void;
@@ -6,6 +6,10 @@ export type CrowdListener = (crowd: CrowdState) => void;
 export type CountdownListener = (countdown: CountdownEvent) => void;
 
 export interface GameStore {
+  adjustCoins(target: AdjustTarget, delta: number, reason?: string): Promise<{ applied: number }>;
+  adjustPlayerTickets(playerId: string, delta: number): Promise<{ tickets: number }>;
+  setTeamTicketOverride(teamId: string, override: TeamTicketOverride | null): Promise<void>;
+  getAdminAdjustments(): Promise<{ coinAdjustments: CoinAdjustment[]; ticketAdjustments: TicketAdjustment[] }>;
   readonly mode: "local" | "supabase";
   getSnapshot(): Promise<GameSnapshot>;
   subscribe(
@@ -66,6 +70,8 @@ export const SAMPLE_TEAMS: Array<{ name: string; trackId: TrackId }> = [
 
 export function createEmptySnapshot(): GameSnapshot {
   return {
+    coinAdjustments: [],
+    ticketAdjustments: [],
     teams: [],
     players: [],
     rounds: [],

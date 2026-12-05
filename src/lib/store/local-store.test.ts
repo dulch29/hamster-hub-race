@@ -1,0 +1,67 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LocalGameStore } from "./local-store";
+
+const storage = new Map<string, string>();
+const storageKey = "hamsterhub_live_snapshot_v1";
+
+beforeEach(() => {
+  storage.clear();
+  vi.stubGlobal("window", { localStorage: {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  } });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("local admin rewards", () => {
+  it("adjusts both wallets, keeps private history, and reports actual removals", async () => {
+    const store = new LocalGameStore();
+    const playerId = await store.joinPlayer("Ham", "webapp");
+    await store.addTeam("Team", "webapp");
+    const teamId = (await store.getSnapshot()).teams[0].id;
+    const listener = vi.fn();
+    const unsubscribe = store.subscribe(listener);
+    expect(await store.adjustCoins({ kind: "player", playerId }, -150, "private reason")).toEqual({ applied: -100 });
+    expect(await store.adjustCoins({ kind: "team", teamId }, 20)).toEqual({ applied: 20 });
+    expect(await store.adjustCoins({ kind: "team", teamId }, -50)).toEqual({ applied: -20 });
+    const snapshot = await store.getSnapshot();
+    expect(snapshot.players[0].coins).toBe(0);
+    expect(snapshot.teams[0].coins).toBe(0);
+    expect(snapshot.coinAdjustments).toEqual([]);
+    expect(JSON.stringify(listener.mock.calls)).not.toContain("private reason");
+    const logs = await store.getAdminAdjustments();
+    expect(logs.coinAdjustments[0]).toMatchObject({ applied: -100, delta: -150, reason: "private reason" });
+    unsubscribe();
+  });
+  it("clamps tickets, logs overrides, and clears event state", async () => {
+    const store = new LocalGameStore();
+    const playerId = await store.joinPlayer("Ham", "webapp");
+    await store.addTeam("Team", "webapp");
+    const teamId = (await store.getSnapshot()).teams[0].id;
+    expect(await store.adjustPlayerTickets(playerId, 3)).toEqual({ tickets: 3 });
+    expect(await store.adjustPlayerTickets(playerId, -8)).toEqual({ tickets: 0 });
+    await store.setTeamTicketOverride(teamId, "grant");
+    expect((await store.getSnapshot()).teams[0].ticketOverride).toBe("grant");
+    await store.setTeamTicketOverride(teamId, null);
+    const logs = await store.getAdminAdjustments();
+    expect(logs.ticketAdjustments[1]).toMatchObject({ action: "remove", amount: 3 });
+    expect(logs.ticketAdjustments[3].action).toBe("clear_override");
+    await store.resetEvent();
+    expect(await store.getAdminAdjustments()).toEqual({ coinAdjustments: [], ticketAdjustments: [] });
+    expect((await store.getSnapshot()).teams).toEqual([]);
+  });
+  it("upgrades existing saved players and teams without losing balances", async () => {
+    storage.set(storageKey, JSON.stringify({ teams: [{ id: "team" }], players: [{ id: "player", coins: 42 }], rounds: [], bets: [], activeRoundId: null }));
+    const snapshot = await new LocalGameStore().getSnapshot();
+    expect(snapshot.teams[0]).toMatchObject({ coins: 0, ticketOverride: null });
+    expect(snapshot.players[0]).toMatchObject({ coins: 42, tickets: 0 });
+  });
+  it("rejects missing targets and invalid amounts without writing history", async () => {
+    const store = new LocalGameStore();
+    const playerId = await store.joinPlayer("Ham", "webapp");
+    await expect(store.adjustCoins({ kind: "team", teamId: "missing" }, 5)).rejects.toThrow();
+    await expect(store.adjustPlayerTickets(playerId, 1.2)).rejects.toThrow();
+    await expect(store.setTeamTicketOverride("missing", "grant")).rejects.toThrow();
+    expect((await store.getAdminAdjustments()).ticketAdjustments).toEqual([]);
+  });
+});

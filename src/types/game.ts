@@ -62,6 +62,8 @@ export const TRACK_MAP: Record<TrackId, TrackMeta> = {
 };
 
 export interface Team {
+  coins: number;
+  ticketOverride: TeamTicketOverride | null;
   id: string;
   name: string;
   trackId: TrackId;
@@ -70,6 +72,7 @@ export interface Team {
 }
 
 export interface Player {
+  tickets: number;
   id: string;
   nickname: string;
   trackId: TrackId;
@@ -135,6 +138,8 @@ export interface CountdownEvent {
 }
 
 export interface GameSnapshot {
+  coinAdjustments: CoinAdjustment[];
+  ticketAdjustments: TicketAdjustment[];
   teams: Team[];
   players: Player[];
   rounds: Round[];
@@ -151,6 +156,26 @@ export interface TrackRacePosition {
 }
 
 export interface RankedTeam extends Team {
+  hasTicket: boolean;
+  ticketSource: "top15" | "admin" | null;
   rank: number | null;
   isTop15: boolean;
+}
+
+export type TeamTicketOverride = "grant" | "revoke";
+export type AdjustTarget = { kind: "player"; playerId: string } | { kind: "team"; teamId: string };
+export interface CoinAdjustment {
+  id: string;
+  target: AdjustTarget;
+  delta: number;
+  applied: number;
+  reason: string | null;
+  createdAt: string;
+}
+export interface TicketAdjustment {
+  id: string;
+  target: AdjustTarget;
+  action: "add" | "remove" | "grant" | "revoke" | "clear_override";
+  amount: number;
+  createdAt: string;
 }

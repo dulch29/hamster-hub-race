@@ -96,7 +96,7 @@ describe("CrowdPromenade SSR markup", () => {
     id: "p-1",
     nickname: "NongHam",
     trackId: "unity_3d",
-    avatarIndex: 1,
+    tickets: 0, avatarIndex: 1,
     coins: 100,
     streak: 0,
     bestStreak: 0,

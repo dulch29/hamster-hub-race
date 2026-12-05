@@ -1,5 +1,8 @@
 "use client";
 
+import { validateDelta } from "@/lib/adjustments";
+import { AdjustTarget, CoinAdjustment, TicketAdjustment, TeamTicketOverride } from "@/types/game";
+
 import { createClient, RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import {
   INITIAL_COINS,
@@ -28,6 +31,8 @@ import {
 } from "./types";
 
 interface DbTeam {
+  coins: number;
+  ticket_override: TeamTicketOverride | null;
   id: string;
   name: string;
   track_id: TrackId;
@@ -36,6 +41,7 @@ interface DbTeam {
 }
 
 interface DbPlayer {
+  tickets: number;
   id: string;
   nickname: string;
   track_id: TrackId;
@@ -70,6 +76,37 @@ interface DbBet {
 }
 
 export class SupabaseGameStore implements GameStore {
+  private async adminRequest<T>(body?: object): Promise<T> {
+    const response = await fetch("/api/admin/adjustments", body ? {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    } : { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? "Admin request failed");
+    return result as T;
+  }
+
+  async getAdminAdjustments() {
+    return this.adminRequest<{ coinAdjustments: CoinAdjustment[]; ticketAdjustments: TicketAdjustment[] }>();
+  }
+
+  async adjustCoins(target: AdjustTarget, delta: number, reason?: string): Promise<{ applied: number }> {
+    validateDelta(delta);
+    const result = await this.adminRequest<{ applied: number }>({ action: "coins", target, delta, reason });
+    this.scheduleRefresh();
+    return result;
+  }
+
+  async adjustPlayerTickets(playerId: string, delta: number): Promise<{ tickets: number }> {
+    validateDelta(delta);
+    const result = await this.adminRequest<{ tickets: number }>({ action: "tickets", playerId, delta });
+    this.scheduleRefresh();
+    return result;
+  }
+
+  async setTeamTicketOverride(teamId: string, override: TeamTicketOverride | null): Promise<void> {
+    await this.adminRequest({ action: "override", teamId, override });
+    this.scheduleRefresh();
+  }
   readonly mode = "supabase" as const;
   private client: SupabaseClient;
   private listeners = new Set<StoreListener>();
@@ -98,6 +135,8 @@ export class SupabaseGameStore implements GameStore {
       trackId: t.track_id,
       judgeScore: t.judge_score,
       orderIndex: t.order_index,
+      coins: t.coins ?? 0,
+      ticketOverride: t.ticket_override ?? null,
     }));
 
     const players: Player[] = ((playersRes.data ?? []) as DbPlayer[]).map((p) => ({
@@ -106,6 +145,7 @@ export class SupabaseGameStore implements GameStore {
       trackId: p.track_id,
       avatarIndex: p.avatar_index ?? 1,
       coins: p.coins,
+      tickets: p.tickets ?? 0,
       streak: p.streak,
       bestStreak: p.best_streak,
       lastBailoutRoundId: p.last_bailout_round_id,
@@ -143,6 +183,8 @@ export class SupabaseGameStore implements GameStore {
       rounds,
       bets,
       activeRoundId: activeRound?.id ?? null,
+      coinAdjustments: [],
+      ticketAdjustments: [],
     };
   }
 

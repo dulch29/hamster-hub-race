@@ -1,0 +1,123 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]:
+          - link "HAMSTER HUB" [ref=e6] [cursor=pointer]:
+            - /url: /
+          - navigation [ref=e8]:
+            - link "Arena" [ref=e9] [cursor=pointer]:
+              - /url: /
+            - link "Leaderboard" [ref=e13] [cursor=pointer]:
+              - /url: /leaderboard
+        - generic [ref=e21]:
+          - button "ปิดเสียงเอฟเฟกต์" [ref=e22] [cursor=pointer]
+          - generic [ref=e27]:
+            - link "Stage Projector View" [ref=e28] [cursor=pointer]:
+              - /url: /stage
+            - link "Staff Admin Console" [ref=e31] [cursor=pointer]:
+              - /url: /admin
+    - main [ref=e34]:
+      - region "สนามแข่งแฮมสเตอร์และลานผู้ชม" [ref=e35]:
+        - generic [ref=e36]:
+          - generic [ref=e37]:
+            - generic [ref=e38]: Hamster Street Derby
+            - generic [ref=e40]: FINISH LINE
+          - generic [ref=e46]:
+            - generic [ref=e47]:
+              - generic [ref=e48]:
+                - generic [ref=e49]: "1"
+                - img "Unity 3D" [ref=e50]
+                - generic [ref=e51]:
+                  - generic [ref=e52]: Unity 3D
+                  - generic [ref=e53]: 0 โพย
+              - img "Unity 3D — Syrian" [ref=e56]
+            - generic [ref=e57]:
+              - generic [ref=e58]:
+                - generic [ref=e59]: "2"
+                - img "Unity 2D" [ref=e60]
+                - generic [ref=e61]:
+                  - generic [ref=e62]: Unity 2D
+                  - generic [ref=e63]: 0 โพย
+              - img "Unity 2D — Roborovski" [ref=e66]
+            - generic [ref=e67]:
+              - generic [ref=e68]:
+                - generic [ref=e69]: "3"
+                - img "WebApp" [ref=e70]
+                - generic [ref=e71]:
+                  - generic [ref=e72]: WebApp
+                  - generic [ref=e73]: 0 โพย
+              - img "WebApp — Winter White" [ref=e76]
+            - generic [ref=e77]:
+              - generic [ref=e78]:
+                - generic [ref=e79]: "4"
+                - img "Roblox" [ref=e80]
+                - generic [ref=e81]:
+                  - generic [ref=e82]: Roblox
+                  - generic [ref=e83]: 0 โพย
+              - img "Roblox — Campbell" [ref=e86]
+        - generic [ref=e90]:
+          - generic [ref=e91]:
+            - generic [ref=e97]:
+              - text: "ผู้ชมในลาน:"
+              - strong [ref=e98]: "0"
+            - generic [ref=e99]: คลิกหรือแตะบนลานอิฐเพื่อเดิน
+          - generic [ref=e106]:
+            - generic [ref=e107]: "แสดงคนดู:"
+            - button "15" [ref=e108] [cursor=pointer]
+            - button "30" [ref=e109] [cursor=pointer]
+            - button "60" [ref=e110] [cursor=pointer]
+            - button "ทั้งหมด" [ref=e111] [cursor=pointer]
+        - generic [ref=e112]:
+          - generic [ref=e113]: LIVE
+          - generic [ref=e122]:
+            - generic [ref=e123]: NEXT ROUND LOADING /// WAITING FOR RACE /// 0 PLAYERS IN ARENA /// JACKPOT MULTIPLIER UP TO 8X /// TOP 15 TEAMS WIN HAMVILLAGE TICKET
+            - generic [aria-hidden] [ref=e124]: NEXT ROUND LOADING /// WAITING FOR RACE /// 0 PLAYERS IN ARENA /// JACKPOT MULTIPLIER UP TO 8X /// TOP 15 TEAMS WIN HAMVILLAGE TICKET
+      - complementary "แผงทายคะแนน" [ref=e125]:
+        - generic [ref=e126]:
+          - generic [ref=e129]:
+            - generic [ref=e130]: Command Menu
+            - heading "รอสตาฟฟ์เปิด Set ถัดไป" [level=2] [ref=e131]
+          - generic [ref=e134]:
+            - generic [ref=e135]: ARENA HYPE METER
+            - generic [ref=e136]: 0%
+    - dialog [ref=e138]:
+      - generic [ref=e139]:
+        - generic [ref=e140]: Hamster Street Derby
+        - heading "เข้าร่วมสนามแข่งแฮมสเตอร์" [level=1] [ref=e141]
+        - paragraph [ref=e142]: ตั้งชื่อเล่นและเลือกสายของคุณเพื่อสุ่ม Avatar และรับฟรี 100 Coin ทันที
+        - generic [ref=e143]:
+          - generic [ref=e144]:
+            - generic [ref=e145]: ชื่อเล่น
+            - textbox "ชื่อเล่น" [active] [ref=e146]:
+              - /placeholder: เช่น น้องแฮม, P'Beam...
+          - generic [ref=e147]:
+            - generic [ref=e148]: เลือกสายของคุณ (4 สายพันธุ์)
+            - generic [ref=e149]:
+              - button "Unity 3D Unity 3D Syrian Unity 3D — Syrian" [ref=e150] [cursor=pointer]:
+                - img "Unity 3D" [ref=e151]
+                - generic [ref=e152]:
+                  - generic [ref=e153]: Unity 3D
+                  - generic [ref=e154]: Syrian
+                - img "Unity 3D — Syrian" [ref=e155]
+              - button "Unity 2D Unity 2D Roborovski Unity 2D — Roborovski" [ref=e156] [cursor=pointer]:
+                - img "Unity 2D" [ref=e157]
+                - generic [ref=e158]:
+                  - generic [ref=e159]: Unity 2D
+                  - generic [ref=e160]: Roborovski
+                - img "Unity 2D — Roborovski" [ref=e161]
+              - button "WebApp WebApp Winter White WebApp — Winter White" [ref=e162] [cursor=pointer]:
+                - img "WebApp" [ref=e163]
+                - generic [ref=e164]:
+                  - generic [ref=e165]: WebApp
+                  - generic [ref=e166]: Winter White
+                - img "WebApp — Winter White" [ref=e167]
+              - button "Roblox Roblox Campbell Roblox — Campbell" [ref=e168] [cursor=pointer]:
+                - img "Roblox" [ref=e169]
+                - generic [ref=e170]:
+                  - generic [ref=e171]: Roblox
+                  - generic [ref=e172]: Campbell
+                - img "Roblox — Campbell" [ref=e173]
+          - button "รับ 100 Coin แล้วลุยเลย!" [ref=e174] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=e180] [cursor=pointer]
+  - alert [ref=e184]

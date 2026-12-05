@@ -180,6 +180,8 @@ export function calculateTrackPositions(
  * Ranks all teams strictly by Judge Score (descending).
  * Top 15 scored teams receive the HamVillage Free Ticket aura.
  */
+export { applyCoinDelta } from "./adjustments";
+
 export function rankOfficialTeams(teams: Team[]): RankedTeam[] {
   const scored = teams
     .filter((t) => t.judgeScore !== null)
@@ -199,6 +201,8 @@ export function rankOfficialTeams(teams: Team[]): RankedTeam[] {
       ...team,
       rank,
       isTop15: rank <= 15,
+      hasTicket: team.ticketOverride === "grant" || (team.ticketOverride !== "revoke" && rank <= 15),
+      ticketSource: team.ticketOverride === "grant" ? "admin" : team.ticketOverride === "revoke" ? null : rank <= 15 ? "top15" : null,
     };
   });
 
@@ -206,6 +210,8 @@ export function rankOfficialTeams(teams: Team[]): RankedTeam[] {
     ...team,
     rank: null,
     isTop15: false,
+    hasTicket: team.ticketOverride === "grant",
+    ticketSource: team.ticketOverride === "grant" ? "admin" : null,
   }));
 
   return [...rankedScored, ...rankedUnscored];
@@ -257,7 +263,7 @@ export function formatPatExportCsv(teams: Team[]): string {
     const rankStr = t.rank !== null ? String(t.rank) : "-";
     const trackName = TRACK_MAP[t.trackId].name;
     const scoreStr = t.judgeScore !== null ? String(t.judgeScore) : "Pending";
-    const ticketStr = t.isTop15 ? "YES" : "NO";
+    const ticketStr = t.hasTicket ? "YES" : "NO";
     return [
       rankStr,
       escapeCsvCell(t.name),
@@ -274,18 +280,18 @@ export function formatPatExportCsv(teams: Team[]): string {
  * Generates a clean Thai summary of Top 15 teams ready to paste to พี่ pat.
  */
 export function formatPatSummaryText(teams: Team[]): string {
-  const top15 = rankOfficialTeams(teams).filter((t) => t.isTop15);
-  if (top15.length === 0) {
-    return "ยังไม่มีทีมที่ตัดสินคะแนนแล้ว";
+  const recipients = rankOfficialTeams(teams).filter((team) => team.hasTicket);
+  if (recipients.length === 0) {
+    return "ยังไม่มีทีมที่ได้รับ HamVillage Ticket";
   }
 
-  const lines = top15.map(
+  const lines = recipients.map(
     (t) =>
-      `#${t.rank} ${t.name} (${TRACK_MAP[t.trackId].name}) — ${t.judgeScore} คะแนน`
+      `${t.rank === null ? "รออันดับ" : `#${t.rank}`} ${t.name} (${TRACK_MAP[t.trackId].name}) — ${t.judgeScore ?? "รอผล"} คะแนน${t.ticketSource === "admin" ? " (Admin)" : ""}`
   );
 
   return [
-    "🏆 Hamster Hub — Top 15 ทีมได้ Ticker ต่อค่ายฟรี (ส่งต่อพี่ pat วางบูธ HamVillage)",
+    "🏆 Hamster Hub — ทีมได้ HamVillage Ticket (Top 15 + Admin overrides)",
     "--------------------------------------------------",
     ...lines,
   ].join("\n");

@@ -1,0 +1,10 @@
+- generic [ref=e3]:
+  - heading "Staff Control Panel (Admin)" [level=2] [ref=e5]
+  - generic [ref=e7]:
+    - generic [ref=e8]:
+      - generic [ref=e9]: กรอกรหัส PIN สตาฟฟ์
+      - textbox "กรอกรหัส PIN สตาฟฟ์" [active] [ref=e10]:
+        - /placeholder: PIN
+    - button "เข้าสู่หน้าควบคุม" [ref=e11] [cursor=pointer]
+    - link "กลับหน้าผู้เล่น" [ref=e12] [cursor=pointer]:
+      - /url: /

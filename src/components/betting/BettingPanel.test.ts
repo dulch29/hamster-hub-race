@@ -13,10 +13,10 @@ import { BettingPanel } from "./BettingPanel";
 const EMOJI_OR_DINGBAT_REGEX = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
 
 const sampleTeams: Team[] = [
-  { id: "tm-1", name: "Alpha", trackId: "unity_3d", judgeScore: null, orderIndex: 0 },
-  { id: "tm-2", name: "Beta", trackId: "unity_2d", judgeScore: null, orderIndex: 1 },
-  { id: "tm-3", name: "Gamma", trackId: "webapp", judgeScore: null, orderIndex: 2 },
-  { id: "tm-4", name: "Delta", trackId: "roblox", judgeScore: null, orderIndex: 3 },
+  { id: "tm-1", name: "Alpha", trackId: "unity_3d", judgeScore: null, coins: 0, ticketOverride: null, orderIndex: 0 },
+  { id: "tm-2", name: "Beta", trackId: "unity_2d", judgeScore: null, coins: 0, ticketOverride: null, orderIndex: 1 },
+  { id: "tm-3", name: "Gamma", trackId: "webapp", judgeScore: null, coins: 0, ticketOverride: null, orderIndex: 2 },
+  { id: "tm-4", name: "Delta", trackId: "roblox", judgeScore: null, coins: 0, ticketOverride: null, orderIndex: 3 },
 ];
 
 const sampleRounds: Round[] = [
@@ -66,7 +66,7 @@ const samplePlayer: Player = {
   id: "ply-1",
   nickname: "HamsterOne",
   trackId: "webapp",
-  avatarIndex: 2,
+  tickets: 0, avatarIndex: 2,
   coins: 100,
   streak: 1,
   bestStreak: 1,

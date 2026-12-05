@@ -1,0 +1,59 @@
+import { NextRequest, NextResponse } from "next/server";
+import { adminDatabase, hasAdminSession, isSameOrigin } from "@/lib/admin-session";
+import { validateDelta } from "@/lib/adjustments";
+
+export async function GET(request: NextRequest) {
+  try {
+    if (!hasAdminSession(request)) return NextResponse.json({ error: "Sign in to admin again" }, { status: 401 });
+    const database = adminDatabase();
+    const [coins, tickets] = await Promise.all([
+      database.from("coin_adjustments").select("*").order("created_at", { ascending: false }).limit(100),
+      database.from("ticket_adjustments").select("*").order("created_at", { ascending: false }).limit(100),
+    ]);
+    if (coins.error || tickets.error) throw new Error("Unable to load adjustment history");
+    const target = (row: { target_kind: string; player_id: string | null; team_id: string | null }) => row.target_kind === "player"
+      ? { kind: "player", playerId: row.player_id } : { kind: "team", teamId: row.team_id };
+    return NextResponse.json({
+      coinAdjustments: (coins.data ?? []).map((row) => ({ id: row.id, target: target(row), delta: row.delta, applied: row.applied, reason: row.reason, createdAt: row.created_at })),
+      ticketAdjustments: (tickets.data ?? []).map((row) => ({ id: row.id, target: target(row), action: row.action, amount: row.amount, createdAt: row.created_at })),
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "History unavailable" }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  if (!isSameOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
+  try {
+    if (!hasAdminSession(request)) return NextResponse.json({ error: "Sign in to admin again" }, { status: 401 });
+    const body = await request.json();
+    const database = adminDatabase();
+    let name: string;
+    let args: Record<string, unknown>;
+    if (body.action === "coins") {
+      validateDelta(body.delta);
+      const kind = body.target?.kind;
+      const id = kind === "player" ? body.target.playerId : body.target?.teamId;
+      if (!["player", "team"].includes(kind) || typeof id !== "string" || !id) throw new Error("Invalid target");
+      if (body.reason != null && (typeof body.reason !== "string" || body.reason.length > 1000)) throw new Error("Reason must be at most 1000 characters");
+      name = "admin_adjust_coins";
+      args = { p_kind: kind, p_id: id, p_delta: body.delta, p_reason: body.reason?.trim() || null };
+    } else if (body.action === "tickets") {
+      validateDelta(body.delta);
+      if (typeof body.playerId !== "string" || !body.playerId) throw new Error("Invalid player");
+      name = "admin_adjust_player_tickets";
+      args = { p_player: body.playerId, p_delta: body.delta };
+    } else if (body.action === "override") {
+      if (typeof body.teamId !== "string" || !body.teamId || ![null, "grant", "revoke"].includes(body.override)) throw new Error("Invalid team override");
+      name = "admin_set_team_ticket_override";
+      args = { p_team: body.teamId, p_override: body.override };
+    } else {
+      throw new Error("Invalid action");
+    }
+    const { data, error } = await database.rpc(name, args);
+    if (error) throw new Error(error.message);
+    return NextResponse.json(body.action === "coins" ? { applied: data } : body.action === "tickets" ? { tickets: data } : { ok: true });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Adjustment failed" }, { status: 400 });
+  }
+}

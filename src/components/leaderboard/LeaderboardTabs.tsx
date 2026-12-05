@@ -1,7 +1,9 @@
 "use client";
 
+import { TicketBadge } from "@/components/tickets/TicketBadge";
+
 import * as React from "react";
-import { Flame, Ticket, Trophy } from "lucide-react";
+import { Flame, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -107,12 +109,8 @@ export const LeaderboardTabs = React.memo(function LeaderboardTabs({
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        {team.isTop15 && (
-                          <Badge variant="gold" className="hidden sm:inline-flex">
-                            <Ticket className="h-3 w-3" />
-                            HamVillage Ticket
-                          </Badge>
-                        )}
+                        <span className="text-xs tabular-nums text-muted-foreground">{team.coins ?? 0} coins</span>
+                        <TicketBadge count={team.hasTicket ? 1 : 0} source={team.ticketSource ?? "admin"} />
                         <span className="font-black text-base tabular-nums min-w-[3ch] text-right">
                           {team.judgeScore !== null ? team.judgeScore : "รอผล"}
                         </span>

@@ -1,5 +1,7 @@
 "use client";
 
+import { RewardsAdmin } from "@/components/admin/RewardsAdmin";
+
 import * as React from "react";
 import Link from "next/link";
 import { Copy, Download, Lock, Play, RotateCcw, Sparkles, Timer } from "lucide-react";
@@ -37,9 +39,16 @@ export default function AdminPage() {
   const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    let active = true;
+    if (store.mode === "supabase") {
+      fetch("/api/admin/session", { cache: "no-store" })
+        .then((response) => response.json())
+        .then((result) => { if (active && result.authenticated) setUnlocked(true); })
+        .catch(() => {});
+    }
     if (typeof window !== "undefined") {
       try {
-        if (window.sessionStorage.getItem(PIN_SESSION_KEY) === "1") {
+        if (store.mode === "local" && window.sessionStorage.getItem(PIN_SESSION_KEY) === "1") {
           setUnlocked(true);
         }
       } catch {
@@ -47,6 +56,7 @@ export default function AdminPage() {
       }
     }
     return () => {
+      active = false;
       if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
     };
@@ -73,8 +83,21 @@ export default function AdminPage() {
     }, 3500);
   }, []);
 
-  const handleUnlock = (e: React.FormEvent) => {
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (store.mode === "supabase") {
+      try {
+        const response = await fetch("/api/admin/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: pinInput.trim() }) });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        setUnlocked(true);
+        setPinError(null);
+        setPinInput("");
+      } catch (error) {
+        setPinError(error instanceof Error ? error.message : "Unable to sign in");
+      }
+      return;
+    }
     if (pinInput.trim() === ADMIN_PIN) {
       setUnlocked(true);
       setPinError(null);
@@ -172,6 +195,7 @@ export default function AdminPage() {
                 <Input
                   id="admin-pin"
                   type="password"
+                  autoComplete="current-password"
                   placeholder="PIN"
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
@@ -227,6 +251,7 @@ export default function AdminPage() {
       </header>
 
       <main className="mx-auto max-w-6xl p-4 sm:p-6 flex flex-col gap-6">
+        <RewardsAdmin store={store} snapshot={snapshot} />
         {statusMsg && (
           <div className="rounded-md border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-medium text-primary">
             {statusMsg}

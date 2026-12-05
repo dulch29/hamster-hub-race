@@ -1,5 +1,8 @@
 "use client";
 
+import { applyCoinDelta } from "@/lib/adjustments";
+import { AdjustTarget, TeamTicketOverride } from "@/types/game";
+
 import {
   calculateTrackBonusEligibility,
   evaluateBet,
@@ -83,7 +86,12 @@ export class LocalGameStore implements GameStore {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return createEmptySnapshot();
-      return JSON.parse(raw) as GameSnapshot;
+      const snapshot = JSON.parse(raw) as GameSnapshot;
+      snapshot.teams = snapshot.teams.map((team) => ({ ...team, coins: team.coins ?? 0, ticketOverride: team.ticketOverride ?? null }));
+      snapshot.players = snapshot.players.map((player) => ({ ...player, tickets: player.tickets ?? 0 }));
+      snapshot.coinAdjustments ??= [];
+      snapshot.ticketAdjustments ??= [];
+      return snapshot;
     } catch {
       return createEmptySnapshot();
     }
@@ -92,13 +100,13 @@ export class LocalGameStore implements GameStore {
   private writeSnapshot(snapshot: GameSnapshot): void {
     if (typeof window === "undefined") return;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-    this.channel?.postMessage({ type: "SNAPSHOT_UPDATED", snapshot });
+    this.channel?.postMessage({ type: "SNAPSHOT_UPDATED", snapshot: this.publicSnapshot(snapshot) });
     this.emitSnapshot(snapshot);
   }
 
   private emitSnapshot(snapshot: GameSnapshot): void {
     for (const listener of this.listeners) {
-      listener(snapshot);
+      listener(this.publicSnapshot(snapshot));
     }
   }
 
@@ -121,7 +129,52 @@ export class LocalGameStore implements GameStore {
   }
 
   async getSnapshot(): Promise<GameSnapshot> {
-    return this.readSnapshot();
+    return this.publicSnapshot(this.readSnapshot());
+  }
+
+  private publicSnapshot(snapshot: GameSnapshot): GameSnapshot {
+    return { ...snapshot, coinAdjustments: [], ticketAdjustments: [] };
+  }
+
+  async getAdminAdjustments() {
+    const { coinAdjustments, ticketAdjustments } = this.readSnapshot();
+    return { coinAdjustments, ticketAdjustments };
+  }
+
+  async adjustCoins(target: AdjustTarget, delta: number, reason?: string): Promise<{ applied: number }> {
+    const snapshot = this.readSnapshot();
+    const entity = target.kind === "player"
+      ? snapshot.players.find((player) => player.id === target.playerId)
+      : snapshot.teams.find((team) => team.id === target.teamId);
+    if (!entity) throw new Error("Player or team not found");
+    const next = applyCoinDelta(entity.coins, delta);
+    const applied = next - entity.coins;
+    entity.coins = next;
+    snapshot.coinAdjustments.push({ id: uid("coin"), target, delta, applied, reason: reason?.trim() || null, createdAt: new Date().toISOString() });
+    this.writeSnapshot(snapshot);
+    return { applied };
+  }
+
+  async adjustPlayerTickets(playerId: string, delta: number): Promise<{ tickets: number }> {
+    const snapshot = this.readSnapshot();
+    const player = snapshot.players.find((entry) => entry.id === playerId);
+    if (!player) throw new Error("Player not found");
+    const tickets = applyCoinDelta(player.tickets, delta);
+    const amount = Math.abs(tickets - player.tickets);
+    player.tickets = tickets;
+    snapshot.ticketAdjustments.push({ id: uid("ticket"), target: { kind: "player", playerId }, action: delta > 0 ? "add" : "remove", amount, createdAt: new Date().toISOString() });
+    this.writeSnapshot(snapshot);
+    return { tickets };
+  }
+
+  async setTeamTicketOverride(teamId: string, override: TeamTicketOverride | null): Promise<void> {
+    if (override !== null && override !== "grant" && override !== "revoke") throw new Error("Invalid override");
+    const snapshot = this.readSnapshot();
+    const team = snapshot.teams.find((entry) => entry.id === teamId);
+    if (!team) throw new Error("Team not found");
+    team.ticketOverride = override;
+    snapshot.ticketAdjustments.push({ id: uid("ticket"), target: { kind: "team", teamId }, action: override ?? "clear_override", amount: 0, createdAt: new Date().toISOString() });
+    this.writeSnapshot(snapshot);
   }
 
   subscribe(
@@ -134,7 +187,7 @@ export class LocalGameStore implements GameStore {
     if (onCheer) this.cheerListeners.add(onCheer);
     if (onCrowd) this.crowdListeners.add(onCrowd);
     if (onCountdown) this.countdownListeners.add(onCountdown);
-    listener(this.readSnapshot());
+    listener(this.publicSnapshot(this.readSnapshot()));
 
     return () => {
       this.listeners.delete(listener);
@@ -150,6 +203,7 @@ export class LocalGameStore implements GameStore {
 
     const snap = this.readSnapshot();
     const player: Player = {
+      tickets: 0,
       id: uid("ply"),
       nickname: clean,
       trackId,
@@ -274,6 +328,8 @@ export class LocalGameStore implements GameStore {
     if (!clean) return;
     const snap = this.readSnapshot();
     const team: Team = {
+      coins: 0,
+      ticketOverride: null,
       id: uid("tm"),
       name: clean,
       trackId,
@@ -293,6 +349,8 @@ export class LocalGameStore implements GameStore {
       const clean = entry.name.trim();
       if (!clean) continue;
       snap.teams.push({
+        coins: 0,
+        ticketOverride: null,
         id: uid("tm"),
         name: clean,
         trackId: entry.trackId,

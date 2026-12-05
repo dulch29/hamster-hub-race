@@ -92,6 +92,36 @@ describe("SupabaseGameStore lifecycle & timer cleanup", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("uses the authenticated server endpoint for reward mutations", async () => {
+    setupSupabaseClientMock();
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ applied: -20, tickets: 2 }) });
+    vi.stubGlobal("fetch", fetchMock);
+    const store = new SupabaseGameStore("https://example.supabase.co", "anon");
+    expect(await store.adjustCoins({ kind: "team", teamId: "tm-1" }, -50, "Admin reason")).toMatchObject({ applied: -20 });
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/admin/adjustments", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "coins", target: { kind: "team", teamId: "tm-1" }, delta: -50, reason: "Admin reason" }),
+    });
+    await store.adjustPlayerTickets("ply-1", 2);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ action: "tickets", playerId: "ply-1", delta: 2 });
+    await store.setTeamTicketOverride("tm-1", null);
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ action: "override", teamId: "tm-1", override: null });
+    expect(rpcMock).not.toHaveBeenCalled();
+    await vi.runAllTimersAsync();
+  });
+
+  it("does not fall back to anonymous writes when admin authorization fails", async () => {
+    setupSupabaseClientMock();
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "Sign in to admin again" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    const store = new SupabaseGameStore("https://example.supabase.co", "anon");
+    await expect(store.adjustPlayerTickets("ply-1", 2)).rejects.toThrow("Sign in to admin again");
+    expect(rpcMock).not.toHaveBeenCalled();
+    await expect(store.adjustCoins({ kind: "player", playerId: "ply-1" }, 1.5)).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("handles initial getSnapshot rejection gracefully and skips unsubscribed listeners", async () => {

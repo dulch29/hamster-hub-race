@@ -178,6 +178,11 @@ export default function StagePage() {
                 isStage={true}
                 soundEnabled={soundEnabled}
               />
+              <div className="flex flex-wrap gap-2 py-3" aria-label="Presenting team coins">
+                {Object.values(activeTeamsByTrack).map((team) => team && (
+                  <Badge key={team.id} className="tabular-nums">{team.name} · {team.coins ?? 0} coins</Badge>
+                ))}
+              </div>
               <LiveTicker
                 teams={snapshot.teams}
                 players={snapshot.players}

@@ -683,3 +683,32 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+@keyframes ticket-award {
+  0% { transform: translateY(32px) rotate(-8deg); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(0) rotate(-4deg); opacity: 1; }
+}
+
+@keyframes ticket-shine {
+  0%, 100% { filter: brightness(1); }
+  45% { filter: brightness(1.45) drop-shadow(0 0 16px #e9b94780); }
+}
+
+.ticket-award { animation: ticket-award 1.15s ease-out both; }
+.ticket-shine { animation: ticket-shine 1.15s ease-out both; }
+
+@keyframes ticket-sweep {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+.ticket-sweep {
+  mask: url('/sprites/tickets/ticket_gold.png') center / contain no-repeat;
+  background: linear-gradient(110deg, transparent 40%, #fff8c580 50%, transparent 60%) 150% 0 / 300% 100%;
+  animation: ticket-sweep 1.15s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket-award, .ticket-shine { animation: none; }
+  .ticket-sweep { display: none; }
+}

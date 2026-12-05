@@ -115,12 +115,12 @@ describe("calculateTrackPositions", () => {
 
   it("advances track with higher participation and judge score", () => {
     const teams: Team[] = [
-      { id: "t1", name: "Alpha", trackId: "unity_3d", judgeScore: 90, orderIndex: 0 },
-      { id: "t2", name: "Beta", trackId: "roblox", judgeScore: 50, orderIndex: 1 },
+      { id: "t1", name: "Alpha", trackId: "unity_3d", judgeScore: 90, coins: 0, ticketOverride: null, orderIndex: 0 },
+      { id: "t2", name: "Beta", trackId: "roblox", judgeScore: 50, coins: 0, ticketOverride: null, orderIndex: 1 },
     ];
     const players: Player[] = [
-      { id: "p1", nickname: "A", trackId: "unity_3d", avatarIndex: 1, coins: 100, streak: 0, bestStreak: 0, lastBailoutRoundId: null, createdAt: "" },
-      { id: "p2", nickname: "B", trackId: "roblox", avatarIndex: 2, coins: 100, streak: 0, bestStreak: 0, lastBailoutRoundId: null, createdAt: "" },
+      { id: "p1", nickname: "A", trackId: "unity_3d", tickets: 0, avatarIndex: 1, coins: 100, streak: 0, bestStreak: 0, lastBailoutRoundId: null, createdAt: "" },
+      { id: "p2", nickname: "B", trackId: "roblox", tickets: 0, avatarIndex: 2, coins: 100, streak: 0, bestStreak: 0, lastBailoutRoundId: null, createdAt: "" },
     ];
     const rounds: Round[] = [
       { id: "r1", teamId: "t1", setNumber: 1, status: "settled", actualScore: 90, openedAt: "", settledAt: "", trackBonusAwarded: true },
@@ -143,7 +143,7 @@ describe("rankOfficialTeams & Pat Export", () => {
       name: `Team ${i + 1}`,
       trackId: "webapp",
       judgeScore: 60 + i,
-      orderIndex: i,
+      coins: 0, ticketOverride: null, orderIndex: i,
     }));
 
     const ranked = rankOfficialTeams(teams);
@@ -158,7 +158,7 @@ describe("rankOfficialTeams & Pat Export", () => {
 
   it("formats CSV with UTF-8 BOM and proper escaping", () => {
     const teams: Team[] = [
-      { id: "t1", name: 'Hamster, "Pro"', trackId: "unity_3d", judgeScore: 92, orderIndex: 0 },
+      { id: "t1", name: 'Hamster, "Pro"', trackId: "unity_3d", judgeScore: 92, coins: 0, ticketOverride: null, orderIndex: 0 },
     ];
     const csv = formatPatExportCsv(teams);
     expect(csv.startsWith("\uFEFFRank,Team,Track,JudgeScore,HamVillageTicket")).toBe(true);
@@ -167,7 +167,7 @@ describe("rankOfficialTeams & Pat Export", () => {
 
   it("formats Top 15 summary text", () => {
     const teams: Team[] = [
-      { id: "t1", name: "PixelPaw", trackId: "unity_2d", judgeScore: 88, orderIndex: 0 },
+      { id: "t1", name: "PixelPaw", trackId: "unity_2d", judgeScore: 88, coins: 0, ticketOverride: null, orderIndex: 0 },
     ];
     const txt = formatPatSummaryText(teams);
     expect(txt).toContain("#1 PixelPaw (Unity 2D) — 88 คะแนน");
@@ -177,9 +177,9 @@ describe("rankOfficialTeams & Pat Export", () => {
 describe("rankGamblers & rollBailoutReward", () => {
   it("sorts gamblers by coins DESC then bestStreak DESC", () => {
     const players: Player[] = [
-      { id: "1", nickname: "Bob", trackId: "roblox", avatarIndex: 1, coins: 100, streak: 0, bestStreak: 1, lastBailoutRoundId: null, createdAt: "" },
-      { id: "2", nickname: "Alice", trackId: "webapp", avatarIndex: 2, coins: 100, streak: 0, bestStreak: 3, lastBailoutRoundId: null, createdAt: "" },
-      { id: "3", nickname: "Zed", trackId: "unity_3d", avatarIndex: 3, coins: 250, streak: 2, bestStreak: 2, lastBailoutRoundId: null, createdAt: "" },
+      { id: "1", nickname: "Bob", trackId: "roblox", tickets: 0, avatarIndex: 1, coins: 100, streak: 0, bestStreak: 1, lastBailoutRoundId: null, createdAt: "" },
+      { id: "2", nickname: "Alice", trackId: "webapp", tickets: 0, avatarIndex: 2, coins: 100, streak: 0, bestStreak: 3, lastBailoutRoundId: null, createdAt: "" },
+      { id: "3", nickname: "Zed", trackId: "unity_3d", tickets: 0, avatarIndex: 3, coins: 250, streak: 2, bestStreak: 2, lastBailoutRoundId: null, createdAt: "" },
     ];
     const ranked = rankGamblers(players);
     expect(ranked.map((p) => p.nickname)).toEqual(["Zed", "Alice", "Bob"]);
@@ -198,12 +198,12 @@ describe("rankGamblers & rollBailoutReward", () => {
 describe("buildTeamSets", () => {
   it("groups unscored teams into 4-track sets and skips scored teams", () => {
     const teams: Team[] = [
-      { id: "1", name: "Scored", trackId: "unity_3d", judgeScore: 88, orderIndex: 0 },
-      { id: "2", name: "U3D-1", trackId: "unity_3d", judgeScore: null, orderIndex: 1 },
-      { id: "3", name: "U2D-1", trackId: "unity_2d", judgeScore: null, orderIndex: 2 },
-      { id: "4", name: "WEB-1", trackId: "webapp", judgeScore: null, orderIndex: 3 },
-      { id: "5", name: "RBLX-1", trackId: "roblox", judgeScore: null, orderIndex: 4 },
-      { id: "6", name: "U3D-2", trackId: "unity_3d", judgeScore: null, orderIndex: 5 },
+      { id: "1", name: "Scored", trackId: "unity_3d", judgeScore: 88, coins: 0, ticketOverride: null, orderIndex: 0 },
+      { id: "2", name: "U3D-1", trackId: "unity_3d", judgeScore: null, coins: 0, ticketOverride: null, orderIndex: 1 },
+      { id: "3", name: "U2D-1", trackId: "unity_2d", judgeScore: null, coins: 0, ticketOverride: null, orderIndex: 2 },
+      { id: "4", name: "WEB-1", trackId: "webapp", judgeScore: null, coins: 0, ticketOverride: null, orderIndex: 3 },
+      { id: "5", name: "RBLX-1", trackId: "roblox", judgeScore: null, coins: 0, ticketOverride: null, orderIndex: 4 },
+      { id: "6", name: "U3D-2", trackId: "unity_3d", judgeScore: null, coins: 0, ticketOverride: null, orderIndex: 5 },
     ];
     const sets = buildTeamSets(teams);
     expect(sets).toHaveLength(2);

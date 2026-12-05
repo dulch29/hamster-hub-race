@@ -17,7 +17,7 @@ describe("ArcadeNav SSR markup", () => {
     id: "ply-1",
     nickname: "VoltHam",
     trackId: "unity_3d",
-    avatarIndex: 2,
+    tickets: 0, avatarIndex: 2,
     coins: 120,
     streak: 3,
     bestStreak: 3,
@@ -47,7 +47,7 @@ describe("LeaderboardTabs SSR markup", () => {
       name: "Team Nova",
       trackId: "webapp",
       judgeScore: 95,
-      orderIndex: 0,
+      coins: 0, ticketOverride: null, orderIndex: 0,
     },
   ];
   const players: Player[] = [
@@ -55,7 +55,7 @@ describe("LeaderboardTabs SSR markup", () => {
       id: "ply-1",
       nickname: "VoltHam",
       trackId: "webapp",
-      avatarIndex: 1,
+      tickets: 0, avatarIndex: 1,
       coins: 150,
       streak: 2,
       bestStreak: 2,
